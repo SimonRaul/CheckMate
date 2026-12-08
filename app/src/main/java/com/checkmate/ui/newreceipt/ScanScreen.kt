@@ -60,6 +60,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import com.checkmate.ui.theme.rememberReducedMotion
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,13 +93,11 @@ fun ScanScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
 
-    LaunchedEffect(Unit) {
-        viewModel.events.collect { event ->
-            when (event) {
-                NewReceiptEvent.OpenReview -> onOpenReview()
-                is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
-                is NewReceiptEvent.Saved, is NewReceiptEvent.FriendSaved -> Unit
-            }
+    HandleFlowEvents(viewModel, FlowScreen.Scan) { event ->
+        when (event) {
+            NewReceiptEvent.OpenReview -> onOpenReview()
+            is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
+            is NewReceiptEvent.Saved, is NewReceiptEvent.FriendSaved -> Unit
         }
     }
 
@@ -152,7 +158,20 @@ fun ScanScreen(
     }
     val canScan = state.aiConfigured && !processing
 
+    // UI-6: a short white flash over the preview plus a haptic tick when the shutter fires.
+    val haptics = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotion()
+    val scope = rememberCoroutineScope()
+    val flash = remember { Animatable(0f) }
+
     fun capture() {
+        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        if (!reducedMotion) {
+            scope.launch {
+                flash.snapTo(0.85f)
+                flash.animateTo(0f, tween(durationMillis = 220))
+            }
+        }
         val file = viewModel.newCaptureFile()
         controller.takePicture(
             ImageCapture.OutputFileOptions.Builder(file).build(),
@@ -251,6 +270,10 @@ fun ScanScreen(
                     enabled = !processing,
                     modifier = Modifier.size(56.dp),
                 ) { Icon(Icons.Filled.Keyboard, contentDescription = "Enter manually") }
+            }
+
+            if (flash.value > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }.background(Color.White))
             }
 
             if (processing) {

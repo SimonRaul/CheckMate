@@ -92,13 +92,11 @@ fun SummaryScreen(
     var showCustomTip by remember { mutableStateOf(false) }
     val colors = CheckMateTheme.colors
 
-    LaunchedEffect(Unit) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is NewReceiptEvent.Saved -> onSaved(event.receiptId)
-                is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
-                NewReceiptEvent.OpenReview, is NewReceiptEvent.FriendSaved -> Unit
-            }
+    HandleFlowEvents(viewModel, FlowScreen.Summary) { event ->
+        when (event) {
+            is NewReceiptEvent.Saved -> onSaved(event.receiptId)
+            is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
+            NewReceiptEvent.OpenReview, is NewReceiptEvent.FriendSaved -> Unit
         }
     }
 

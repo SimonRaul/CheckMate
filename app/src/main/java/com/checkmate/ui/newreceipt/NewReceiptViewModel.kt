@@ -27,18 +27,20 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 sealed interface ScanState {
@@ -49,6 +51,12 @@ sealed interface ScanState {
         val canRetry: Boolean get() = error.retryable
     }
 }
+
+/** The four screens of the new-check flow; each one-off event is addressed to one of them. */
+enum class FlowScreen { Scan, Review, Assign, Summary }
+
+/** FIX-9: an event waiting for its screen; it stays until that screen [NewReceiptViewModel.consume]s it. */
+data class PendingEvent(val id: Long, val screen: FlowScreen, val event: NewReceiptEvent)
 
 sealed interface NewReceiptEvent {
     data object OpenReview : NewReceiptEvent
@@ -120,8 +128,19 @@ class NewReceiptViewModel @Inject constructor(
     private var imagePath: String? = null
     private var saved = false
 
-    private val eventChannel = Channel<NewReceiptEvent>(Channel.BUFFERED)
-    val events: Flow<NewReceiptEvent> = eventChannel.receiveAsFlow()
+    // FIX-9: events are state addressed to one screen, not one Channel shared by four screens,
+    // so a screen that is animating out can't swallow a snackbar meant for the next one.
+    private val pending = MutableStateFlow<List<PendingEvent>>(emptyList())
+    private val nextEventId = AtomicLong()
+
+    /** Oldest unhandled event for [screen]. Call [consume] with its id once handled. */
+    fun events(screen: FlowScreen): Flow<PendingEvent> =
+        pending.map { list -> list.firstOrNull { it.screen == screen } }.filterNotNull().distinctUntilChangedBy { it.id }
+
+    fun consume(id: Long) = pending.update { list -> list.filterNot { it.id == id } }
+
+    private fun post(screen: FlowScreen, event: NewReceiptEvent) =
+        pending.update { it + PendingEvent(nextEventId.getAndIncrement(), screen, event) }
 
     /** The running Gemini request, so it can be cancelled (FIX-1). */
     private var scanJob: Job? = null
@@ -214,7 +233,7 @@ class NewReceiptViewModel @Inject constructor(
                 warnings.value = result.warnings
                 notes.value = result.notes
                 scanState.value = ScanState.Idle
-                eventChannel.send(NewReceiptEvent.OpenReview)
+                post(FlowScreen.Scan, NewReceiptEvent.OpenReview)
             }
             is ScanResult.Failure -> scanState.value = ScanState.Failed(result.error, result.detail)
         }
@@ -239,7 +258,7 @@ class NewReceiptViewModel @Inject constructor(
             warnings.value = emptyList()
             notes.value = emptyList()
             scanState.value = ScanState.Idle
-            eventChannel.send(NewReceiptEvent.OpenReview)
+            post(FlowScreen.Scan, NewReceiptEvent.OpenReview)
         }
     }
 
@@ -291,7 +310,7 @@ class NewReceiptViewModel @Inject constructor(
         val clean = name.trim()
         if (clean.isEmpty()) return false
         if (draft.value.mates.any { it.displayName.equals(clean, ignoreCase = true) }) {
-            message("$clean is already in this split")
+            message(FlowScreen.Assign, "$clean is already in this split")
             return false
         }
         val mate = DraftMate(displayName = clean, contactId = contactId)
@@ -307,7 +326,7 @@ class NewReceiptViewModel @Inject constructor(
             val existing = contactRepository.find(mate.displayName)
             val contact = existing ?: contactRepository.findOrCreate(mate.displayName)
             setMateContact(mateKey, contact.id)
-            eventChannel.send(NewReceiptEvent.FriendSaved(mate.displayName, mateKey, contact.id, created = existing == null))
+            post(FlowScreen.Assign, NewReceiptEvent.FriendSaved(mate.displayName, mateKey, contact.id, created = existing == null))
         }
     }
 
@@ -405,9 +424,9 @@ class NewReceiptViewModel @Inject constructor(
             try {
                 val id = receiptRepository.saveReceipt(state.draft, state.split.shares)
                 saved = true
-                eventChannel.send(NewReceiptEvent.Saved(id))
+                post(FlowScreen.Summary, NewReceiptEvent.Saved(id))
             } catch (e: IllegalArgumentException) {
-                message(e.message ?: "Couldn't save the receipt")
+                message(FlowScreen.Summary, e.message ?: "Couldn't save the receipt")
             } finally {
                 saving.value = false
             }
@@ -431,9 +450,7 @@ class NewReceiptViewModel @Inject constructor(
     private fun withTip(d: ReceiptDraft): ReceiptDraft =
         d.tipPercent?.let { d.copy(tipMinor = SplitCalculator.tipFromPercent(d.subtotalMinor, it)) } ?: d
 
-    private fun message(text: String) {
-        eventChannel.trySend(NewReceiptEvent.Message(text))
-    }
+    private fun message(screen: FlowScreen, text: String) = post(screen, NewReceiptEvent.Message(text))
 
     companion object {
         const val PAYER_KEY = "payer"

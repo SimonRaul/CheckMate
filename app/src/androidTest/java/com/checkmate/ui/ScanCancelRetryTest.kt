@@ -24,6 +24,7 @@ import com.checkmate.data.session.AppPreferences
 import com.checkmate.domain.auth.AccountForm
 import com.checkmate.domain.model.ScanError
 import com.checkmate.testing.InMemorySession
+import com.checkmate.ui.newreceipt.FlowScreen
 import com.checkmate.ui.newreceipt.NewReceiptEvent
 import com.checkmate.ui.newreceipt.NewReceiptViewModel
 import com.checkmate.ui.newreceipt.ScanState
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -134,7 +136,7 @@ class ScanCancelRetryTest {
         assertTrue(failed.canRetry)
 
         withContext(Dispatchers.Main) { vm.retryScan() }
-        withTimeout(10_000) { vm.events.filterIsInstance<NewReceiptEvent.OpenReview>().first() }
+        withTimeout(10_000) { vm.events(FlowScreen.Scan).map { it.event }.filterIsInstance<NewReceiptEvent.OpenReview>().first() }
 
         assertEquals(2, api.sentImages.size)
         assertEquals(api.sentImages[0], api.sentImages[1])

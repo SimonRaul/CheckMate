@@ -84,7 +84,7 @@ object OcrReceiptMapper {
 
         return Mapped(
             draft = ReceiptDraft(
-                merchantName = ocr.merchant?.trim().orEmpty(),
+                merchantName = cleanMerchantName(ocr.merchant),
                 receiptDate = date?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: nowMillis,
                 currency = currency,
                 items = items,
@@ -105,6 +105,28 @@ object OcrReceiptMapper {
         val total = Money.parseToMinor(line.totalPrice) ?: unit?.let { Quantity.lineTotal(it, quantity) } ?: return null
         val unitPrice = unit ?: Quantity.unitPrice(total, quantity)
         return DraftItem(name = name, quantityMilli = quantity, unitPriceMinor = unitPrice, totalPriceMinor = total)
+    }
+
+    /** "SRL", "S.R.L.", "SA", "S.A.", "LLC", "Ltd" at the end of a printed merchant name. */
+    private val LEGAL_SUFFIX = Regex("""[\s,.-]+(S\.?\s?R\.?\s?L\.?|S\.?\s?A\.?|LLC\.?|L\.L\.C\.?|LTD\.?)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * UI-5: "TRATTORIA ROMA SRL" → "Trattoria Roma". Names printed in one case are title-cased;
+     * names that already mix cases ("McDonald's") are left alone apart from the suffix.
+     */
+    fun cleanMerchantName(raw: String?): String {
+        var name = raw?.trim()?.replace(Regex("\\s+"), " ").orEmpty()
+        while (true) {
+            val stripped = name.replace(LEGAL_SUFFIX, "").trim()
+            if (stripped == name || stripped.isEmpty()) break
+            name = stripped
+        }
+        val letters = name.filter { it.isLetter() }
+        val oneCase = letters.isNotEmpty() && (letters.all { it.isUpperCase() } || letters.all { it.isLowerCase() })
+        if (!oneCase) return name
+        return name.lowercase().split(" ").joinToString(" ") { word ->
+            word.split("-").joinToString("-") { part -> part.replaceFirstChar { it.titlecase() } }
+        }
     }
 
     fun normalizeCurrency(raw: String?): String? {

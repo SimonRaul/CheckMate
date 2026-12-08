@@ -91,19 +91,17 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
     var showAddMate by remember { mutableStateOf(false) }
     var weightsFor by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        viewModel.events.collect { event ->
-            when (event) {
-                is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
-                is NewReceiptEvent.FriendSaved ->
-                    if (event.created) {
-                        val result = snackbar.showSnackbar("${event.name} saved to friends", actionLabel = "Undo")
-                        if (result == SnackbarResult.ActionPerformed) viewModel.undoSaveFriend(event)
-                    } else {
-                        snackbar.showSnackbar("${event.name} is already a friend, so they're linked")
-                    }
-                else -> Unit
-            }
+    HandleFlowEvents(viewModel, FlowScreen.Assign) { event ->
+        when (event) {
+            is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
+            is NewReceiptEvent.FriendSaved ->
+                if (event.created) {
+                    val result = snackbar.showSnackbar("${event.name} saved to friends", actionLabel = "Undo")
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoSaveFriend(event)
+                } else {
+                    snackbar.showSnackbar("${event.name} is already a friend, so they're linked")
+                }
+            else -> Unit
         }
     }
 

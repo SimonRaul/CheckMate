@@ -88,8 +88,8 @@ fun ReviewItemsScreen(
     val snackbar = remember { SnackbarHostState() }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.events.collect { if (it is NewReceiptEvent.Message) snackbar.showSnackbar(it.text) }
+    HandleFlowEvents(viewModel, FlowScreen.Review) { event ->
+        if (event is NewReceiptEvent.Message) snackbar.showSnackbar(event.text)
     }
 
     Scaffold(

@@ -125,4 +125,25 @@ class OcrReceiptMapperTest {
         }
         assertNull(OcrReceiptMapper.parseDate(""))
     }
+
+    @Test
+    fun merchantNamesAreCleaned() {
+        assertEquals("Trattoria Roma", OcrReceiptMapper.cleanMerchantName("TRATTORIA ROMA SRL"))
+        assertEquals("Food Sud Est", OcrReceiptMapper.cleanMerchantName("FOOD SUD EST S.R.L."))
+        assertEquals("Mega Image", OcrReceiptMapper.cleanMerchantName("MEGA IMAGE SA"))
+        assertEquals("Kaufland Romania", OcrReceiptMapper.cleanMerchantName("KAUFLAND ROMANIA S.A."))
+        assertEquals("Joe's Diner", OcrReceiptMapper.cleanMerchantName("JOE'S DINER LLC"))
+        assertEquals("Pret A Manger", OcrReceiptMapper.cleanMerchantName("pret a manger ltd"))
+        assertEquals("Casa Ioana", OcrReceiptMapper.cleanMerchantName("CASA IOANA")) // "SA" inside a word stays
+        assertEquals("McDonald's", OcrReceiptMapper.cleanMerchantName("McDonald's SRL")) // mixed case kept
+        assertEquals("Bistro Ro-Ma", OcrReceiptMapper.cleanMerchantName("BISTRO RO-MA, SRL"))
+        assertEquals("Srl", OcrReceiptMapper.cleanMerchantName("SRL")) // never strips to nothing
+        assertEquals("", OcrReceiptMapper.cleanMerchantName(null))
+    }
+
+    @Test
+    fun mappedDraftUsesTheCleanName() {
+        val d = map(OcrReceipt(merchant = "TRATTORIA ROMA SRL", items = listOf(OcrItem("Pizza", 1.0, "40.00", "40.00")))).draft
+        assertEquals("Trattoria Roma", d.merchantName)
+    }
 }

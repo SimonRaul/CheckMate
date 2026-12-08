@@ -22,6 +22,7 @@ import com.checkmate.data.repository.SettingsRepository
 import com.checkmate.data.session.AppPreferences
 import com.checkmate.domain.auth.AccountForm
 import com.checkmate.testing.InMemorySession
+import com.checkmate.ui.newreceipt.FlowScreen
 import com.checkmate.ui.newreceipt.NewReceiptEvent
 import com.checkmate.ui.newreceipt.NewReceiptViewModel
 import com.checkmate.ui.newreceipt.ReviewItemsScreen
@@ -30,6 +31,7 @@ import com.checkmate.util.Clock
 import com.checkmate.util.ImageProcessor
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -77,7 +79,7 @@ class NewCheckFlowTest {
         )
         runBlocking {
             compose.runOnUiThread { vm.startManual() }
-            withTimeout(5_000) { vm.events.filterIsInstance<NewReceiptEvent.OpenReview>().first() }
+            withTimeout(5_000) { vm.events(FlowScreen.Scan).map { it.event }.filterIsInstance<NewReceiptEvent.OpenReview>().first() }
         }
     }
 
@@ -98,14 +100,14 @@ class NewCheckFlowTest {
     @Test
     fun saveToFriendsSavesAndUndoRemovesIt() = runBlocking {
         compose.runOnUiThread { vm.addMate("Bob", saveToFriends = true) }
-        val event = withTimeout(5_000) { vm.events.filterIsInstance<NewReceiptEvent.FriendSaved>().first() }
+        val event = withTimeout(5_000) { vm.events(FlowScreen.Assign).map { it.event }.filterIsInstance<NewReceiptEvent.FriendSaved>().first() }
         assertTrue(event.created)
         assertEquals(1L, count("contacts"))
-        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.first { it.displayName == "Bob" }.contactId != null }
+        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.firstOrNull { it.displayName == "Bob" }?.contactId != null }
 
         compose.runOnUiThread { vm.undoSaveFriend(event) }
         compose.waitUntil(5_000) { count("contacts") == 0L }
-        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.first { it.displayName == "Bob" }.contactId == null }
+        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.firstOrNull { it.displayName == "Bob" }?.let { it.contactId == null } == true }
     }
 
     @Test
@@ -115,7 +117,7 @@ class NewCheckFlowTest {
         compose.waitForIdle()
         val key = vm.uiState.value.draft.mates.first { it.displayName == "ana" }.key
         compose.runOnUiThread { vm.saveAsFriend(key) }
-        val event = withTimeout(5_000) { vm.events.filterIsInstance<NewReceiptEvent.FriendSaved>().first() }
+        val event = withTimeout(5_000) { vm.events(FlowScreen.Assign).map { it.event }.filterIsInstance<NewReceiptEvent.FriendSaved>().first() }
         assertFalse(event.created)
         assertEquals(1L, count("contacts"))
     }
