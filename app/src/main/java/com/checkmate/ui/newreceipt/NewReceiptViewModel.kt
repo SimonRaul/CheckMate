@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import com.checkmate.data.db.relation.toDraft
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.checkmate.R
 import com.checkmate.config.GeminiConfig
 import com.checkmate.data.db.entity.ContactEntity
 import com.checkmate.data.db.entity.UserSettingsEntity
@@ -26,6 +27,10 @@ import com.checkmate.domain.model.Quantity
 import com.checkmate.domain.model.ReceiptDraft
 import com.checkmate.domain.model.ScanError
 import com.checkmate.domain.model.ScanResult
+import com.checkmate.text.StringResolver
+import com.checkmate.text.messageTemplate
+import com.checkmate.text.paymentMessageStrings
+import com.checkmate.text.resolve
 import com.checkmate.util.ImageProcessor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -130,6 +135,8 @@ class NewReceiptViewModel @Inject constructor(
     authRepository: AuthRepository,
     private val appPreferences: AppPreferences,
     geminiConfig: GeminiConfig,
+    /** L10N-1: every message this ViewModel emits is read from resources. */
+    private val strings: StringResolver,
     savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
@@ -269,8 +276,8 @@ class NewReceiptViewModel @Inject constructor(
         when (val result = parser.parse(bytes, settings.currency, path)) {
             is ScanResult.Success -> {
                 startDraft(result.draft, settings)
-                warnings.value = result.warnings
-                notes.value = result.notes
+                warnings.value = result.warnings.map(strings::resolve)
+                notes.value = result.notes.map(strings::resolve)
                 scanState.value = ScanState.Idle
                 post(FlowScreen.Scan, NewReceiptEvent.OpenReview)
             }
@@ -302,7 +309,7 @@ class NewReceiptViewModel @Inject constructor(
     }
 
     private fun startDraft(base: ReceiptDraft, settings: UserSettingsEntity) {
-        val payer = DraftMate(key = PAYER_KEY, displayName = "You", isPayer = true)
+        val payer = DraftMate(key = PAYER_KEY, displayName = strings.get(R.string.newcheck_payer_you), isPayer = true)
         // A tip printed on the receipt wins; otherwise use the default percentage.
         val tipPercent = if (base.tipMinor > 0) null else settings.defaultTipPercent
         draft.value = withTip(base.copy(mates = listOf(payer), tipPercent = tipPercent, imagePath = imagePath))
@@ -369,7 +376,7 @@ class NewReceiptViewModel @Inject constructor(
         val clean = name.trim()
         if (clean.isEmpty()) return false
         if (draft.value.mates.any { it.displayName.equals(clean, ignoreCase = true) }) {
-            message(FlowScreen.Assign, "$clean is already in this split")
+            message(FlowScreen.Assign, strings.get(R.string.newcheck_mate_already_added, clean))
             return false
         }
         val mate = DraftMate(displayName = clean, contactId = contactId)
@@ -470,7 +477,7 @@ class NewReceiptViewModel @Inject constructor(
         val mate = state.draft.mates.firstOrNull { it.key == mateKey } ?: return null
         val share = state.split.shareFor(mateKey) ?: return null
         val request = PaymentMessageBuilder.requestFor(state.draft, mate, share, state.revtag) ?: return null
-        return PaymentMessageBuilder.build(state.settings.messageTemplate, request)
+        return PaymentMessageBuilder.build(strings.messageTemplate(state.settings), request, strings.paymentMessageStrings())
     }
 
     /** One message listing everyone, for a group chat. */
@@ -483,8 +490,9 @@ class NewReceiptViewModel @Inject constructor(
         }
         if (requests.isEmpty()) return null
         return PaymentMessageBuilder.buildGroupMessage(
-            state.draft.merchantName.ifBlank { "Our bill" },
+            state.draft.merchantName.ifBlank { strings.get(R.string.newcheck_group_default_merchant) },
             requests,
+            strings.paymentMessageStrings(),
             state.firstName,
         )
     }
@@ -497,20 +505,25 @@ class NewReceiptViewModel @Inject constructor(
         val state = uiState.value
         if (!state.canSave) return
         saving.value = true
+        // An unnamed check is saved under a name in the app's language.
+        val toSave = if (state.draft.merchantName.isNotBlank()) state.draft
+        else state.draft.copy(merchantName = strings.get(R.string.newcheck_unknown_merchant))
         viewModelScope.launch {
             try {
                 val editing = editingId
                 if (editing == null) {
-                    val id = receiptRepository.saveReceipt(state.draft, state.split.shares)
+                    val id = receiptRepository.saveReceipt(toSave, state.split.shares)
                     saved = true
                     post(FlowScreen.Summary, NewReceiptEvent.Saved(id))
                 } else {
-                    val result = receiptRepository.updateReceipt(editing, state.draft, state.split.shares)
+                    val result = receiptRepository.updateReceipt(editing, toSave, state.split.shares)
                     saved = true
-                    post(FlowScreen.Summary, NewReceiptEvent.Saved(editing, EditNotice.markedUnpaid(result.markedUnpaid)))
+                    val notice = EditNotice.markedUnpaid(result.markedUnpaid)?.let(strings::resolve)
+                    post(FlowScreen.Summary, NewReceiptEvent.Saved(editing, notice))
                 }
             } catch (e: IllegalArgumentException) {
-                message(FlowScreen.Summary, e.message ?: "Couldn't save the receipt")
+                // The repository's messages are for developers; the user gets one clear sentence.
+                message(FlowScreen.Summary, strings.get(R.string.newcheck_save_failed))
             } finally {
                 saving.value = false
             }

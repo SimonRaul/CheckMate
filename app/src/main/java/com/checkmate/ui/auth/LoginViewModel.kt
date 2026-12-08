@@ -2,8 +2,11 @@ package com.checkmate.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.annotation.StringRes
+import com.checkmate.R
 import com.checkmate.data.repository.AuthRepository
 import com.checkmate.domain.auth.LoginThrottle
+import com.checkmate.text.StringResolver
 import com.checkmate.util.Clock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -30,6 +33,7 @@ data class LoginUiState(
 class LoginViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val clock: Clock,
+    private val strings: StringResolver,
 ) : ViewModel() {
 
     private val throttle = LoginThrottle(clock)
@@ -51,7 +55,7 @@ class LoginViewModel @Inject constructor(
                 _state.update { it.copy(submitting = false) }
             } else {
                 throttle.onFailure()
-                _state.update { it.copy(submitting = false, password = "", error = WRONG_CREDENTIALS) }
+                _state.update { it.copy(submitting = false, password = "", error = strings.get(WRONG_CREDENTIALS)) }
                 if (throttle.isLocked()) runCountdown()
             }
         }
@@ -68,6 +72,6 @@ class LoginViewModel @Inject constructor(
 
     companion object {
         /** One generic message: never reveals whether the username or the password was wrong. */
-        const val WRONG_CREDENTIALS = "Username/email or password is incorrect"
+        @StringRes val WRONG_CREDENTIALS: Int = R.string.auth_error_wrong_credentials
     }
 }

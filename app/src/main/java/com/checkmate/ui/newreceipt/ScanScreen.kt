@@ -79,6 +79,9 @@ import androidx.activity.compose.LocalActivity
 import android.provider.Settings
 import android.net.Uri
 import android.content.Intent
+import androidx.compose.ui.res.stringResource
+import com.checkmate.R
+import com.checkmate.domain.model.ScanError
 
 /** Screen 2: camera preview, gallery import, or manual entry. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -186,8 +189,8 @@ fun ScanScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Scan bill") },
-                navigationIcon = { IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, contentDescription = "Close") } },
+                title = { Text(stringResource(R.string.action_scan_bill)) },
+                navigationIcon = { IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cd_close)) } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -210,18 +213,14 @@ fun ScanScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        if (cameraBlocked) {
-                            "Camera access is turned off for CheckMate. Turn it on in Settings, or pick a photo or type the bill in."
-                        } else {
-                            "CheckMate needs the camera to photograph receipts. You can also pick a photo or type the bill in."
-                        },
+                        stringResource(if (cameraBlocked) R.string.scan_camera_blocked else R.string.scan_camera_needed),
                         color = Color.White,
                         textAlign = TextAlign.Center,
                     )
                     if (cameraBlocked) {
-                        Button(onClick = ::openAppSettings) { Text("Open settings") }
+                        Button(onClick = ::openAppSettings) { Text(stringResource(R.string.scan_action_open_settings)) }
                     } else {
-                        Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                        Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.scan_action_allow_camera)) }
                     }
                 }
             }
@@ -232,12 +231,12 @@ fun ScanScreen(
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Filled.Warning, contentDescription = null)
-                            Text(com.checkmate.domain.model.ScanError.MISSING_API_KEY.userMessage)
+                            Text(stringResource(ScanError.MISSING_API_KEY.messageRes))
                         }
                     }
                 } else if (hasCamera) {
                     Text(
-                        "Fit the whole receipt in the frame, in good light",
+                        stringResource(R.string.scan_hint_frame),
                         color = Color.White,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                             .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small)
@@ -256,20 +255,20 @@ fun ScanScreen(
                     onClick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     enabled = canScan,
                     modifier = Modifier.size(56.dp),
-                ) { Icon(Icons.Filled.PhotoLibrary, contentDescription = "Pick from gallery") }
+                ) { Icon(Icons.Filled.PhotoLibrary, contentDescription = stringResource(R.string.scan_cd_pick_from_gallery)) }
 
                 FilledIconButton(
                     onClick = ::capture,
                     enabled = canScan && hasCamera,
                     modifier = Modifier.size(80.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
-                ) { Icon(Icons.Filled.CameraAlt, contentDescription = "Take photo", modifier = Modifier.size(36.dp)) }
+                ) { Icon(Icons.Filled.CameraAlt, contentDescription = stringResource(R.string.scan_cd_take_photo), modifier = Modifier.size(36.dp)) }
 
                 FilledTonalIconButton(
                     onClick = viewModel::startManual,
                     enabled = !processing,
                     modifier = Modifier.size(56.dp),
-                ) { Icon(Icons.Filled.Keyboard, contentDescription = "Enter manually") }
+                ) { Icon(Icons.Filled.Keyboard, contentDescription = stringResource(R.string.action_enter_manually)) }
             }
 
             if (flash.value > 0f) {
@@ -280,14 +279,14 @@ fun ScanScreen(
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         CircularProgressIndicator(color = Color.White)
-                        Text("Reading your receipt…", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.scan_reading), color = Color.White, style = MaterialTheme.typography.titleMedium)
                         // FIX-1: a slow model can take a while; let people give up.
                         OutlinedButton(
                             onClick = viewModel::cancelScan,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
                             modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text("Cancel") }
+                        ) { Text(stringResource(R.string.action_cancel)) }
                     }
                 }
             }
@@ -299,18 +298,18 @@ fun ScanScreen(
         AlertDialog(
             onDismissRequest = viewModel::dismissScanError,
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-            title = { Text("Couldn't read the receipt") },
-            text = { Text(failed.error.userMessage) },
+            title = { Text(stringResource(R.string.scan_error_title)) },
+            text = { Text(stringResource(failed.error.messageRes)) },
             // FIX-2: every action does what it says. "Try again" re-sends the same photo and is
             // hidden when a retry can't help (missing/invalid key, not a receipt, bad image).
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    if (failed.canRetry) TextButton(onClick = viewModel::retryScan) { Text("Try again") }
+                    if (failed.canRetry) TextButton(onClick = viewModel::retryScan) { Text(stringResource(R.string.action_try_again)) }
                     TextButton(onClick = {
                         viewModel.dismissScanError()
                         pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Text("Choose another photo") }
-                    TextButton(onClick = viewModel::startManual) { Text("Enter manually") }
+                    }) { Text(stringResource(R.string.scan_action_choose_another_photo)) }
+                    TextButton(onClick = viewModel::startManual) { Text(stringResource(R.string.action_enter_manually)) }
                 }
             },
         )

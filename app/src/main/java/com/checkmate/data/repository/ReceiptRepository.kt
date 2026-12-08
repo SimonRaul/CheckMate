@@ -72,7 +72,7 @@ class ReceiptRepository @Inject constructor(
             val receiptId = receiptDao.insert(
                 ReceiptEntity(
                     userId = userId,
-                    merchantName = draft.merchantName.trim().ifEmpty { "Unknown" },
+                    merchantName = draft.merchantName.trim(), // the caller names an unnamed check (L10N-1)
                     receiptDate = draft.receiptDate,
                     createdAt = now,
                     currency = draft.currency.trim().uppercase(),
@@ -109,7 +109,7 @@ class ReceiptRepository @Inject constructor(
             val existing = requireNotNull(receiptDao.getById(userId, id)) { "Check not found" }
             receiptDao.update(
                 existing.receipt.copy(
-                    merchantName = draft.merchantName.trim().ifEmpty { "Unknown" },
+                    merchantName = draft.merchantName.trim(), // the caller names an unnamed check (L10N-1)
                     receiptDate = draft.receiptDate,
                     currency = draft.currency.trim().uppercase(),
                     subtotalMinor = draft.subtotalMinor,

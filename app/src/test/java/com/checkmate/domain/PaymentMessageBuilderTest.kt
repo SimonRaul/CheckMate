@@ -12,10 +12,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.Locale
 
 class PaymentMessageBuilderTest {
 
     private val utc = ZoneOffset.UTC
+
+    /** Same words as values/strings_core.xml; the app builds this from resources (L10N-1). */
+    private val en = PaymentMessageStrings(
+        yourShare = "your share",
+        defaultMerchant = "dinner",
+        groupHeader = "🧾 %1\$s: here's what everyone owes:",
+        groupHeaderWithSender = "🧾 %1\$s: here's what everyone owes %2\$s:",
+        signature = "— sent with CheckMate",
+        locale = Locale.ENGLISH,
+    )
+    private val ro = PaymentMessageStrings(
+        yourShare = "partea ta",
+        defaultMerchant = "cină",
+        groupHeader = "🧾 %1\$s: iată cât datorează fiecare:",
+        groupHeaderWithSender = "🧾 %1\$s: iată cât are de dat fiecare către %2\$s:",
+        signature = "— trimis cu CheckMate",
+        locale = Locale.forLanguageTag("ro-RO"),
+    )
     private val date = LocalDate.of(2026, 11, 11).atStartOfDay(utc).toInstant().toEpochMilli()
 
     private val me = DraftMate(key = "me", displayName = "Me", isPayer = true)
@@ -36,7 +55,7 @@ class PaymentMessageBuilderTest {
     @Test
     fun defaultTemplateIsFilled() {
         val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 5500, 550), "raulal96w4")!!
-        val message = PaymentMessageBuilder.build(UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE, request, utc)
+        val message = PaymentMessageBuilder.build(UserSettingsEntity.LEGACY_DEFAULT_MESSAGE_TEMPLATE, request, en, utc)
 
         assertEquals(
             "Hey Ana! 🧾 Your share from Trattoria (11 Nov 2026) is 60.50 RON (Pizza, ½ Wine). " +
@@ -56,7 +75,7 @@ class PaymentMessageBuilderTest {
     @Test
     fun linkIsAppendedWhenTemplateHasNoLinkPlaceholder() {
         val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 1000, 0), "raulal96w4")!!
-        val message = PaymentMessageBuilder.build("Pay me {amount} {currency} pls", request, utc)
+        val message = PaymentMessageBuilder.build("Pay me {amount} {currency} pls", request, en, utc)
         assertEquals("Pay me 10.00 RON pls\nhttps://revolut.me/raulal96w4?currency=RON&amount=1000", message)
     }
 
@@ -65,7 +84,7 @@ class PaymentMessageBuilderTest {
         val request = PaymentMessageBuilder.requestFor(
             draft.copy(merchantName = "{amount} Bar"), ana, MateShare("ana", 1000, 0), "raulal96w4",
         )!!
-        val message = PaymentMessageBuilder.build("{name} {foo} {merchant} {link}", request, utc)
+        val message = PaymentMessageBuilder.build("{name} {foo} {merchant} {link}", request, en, utc)
         assertEquals("Ana {foo} {amount} Bar https://revolut.me/raulal96w4?currency=RON&amount=1000", message)
     }
 
@@ -86,7 +105,7 @@ class PaymentMessageBuilderTest {
     @Test
     fun defaultTemplateWithoutRevtagDropsTheLinkSentenceCleanly() {
         val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 5500, 550), "")!!
-        val message = PaymentMessageBuilder.build(UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE, request, utc)
+        val message = PaymentMessageBuilder.build(UserSettingsEntity.LEGACY_DEFAULT_MESSAGE_TEMPLATE, request, en, utc)
         assertEquals(
             "Hey Ana! 🧾 Your share from Trattoria (11 Nov 2026) is 60.50 RON (Pizza, ½ Wine).\n" +
                 "— sent with CheckMate",
@@ -101,11 +120,11 @@ class PaymentMessageBuilderTest {
         val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 1000, 0), "")!!
         // Link on its own line: the line goes.
         assertEquals("Pay me {amount} pls".replace("{amount}", "10.00"),
-            PaymentMessageBuilder.build("Pay me {amount} pls\nRevolut: {link}", request, utc))
+            PaymentMessageBuilder.build("Pay me {amount} pls\nRevolut: {link}", request, en, utc))
         // No {link} in the template: nothing is appended.
-        assertEquals("Hi Ana, 10.00 RON", PaymentMessageBuilder.build("Hi {name}, {amount} {currency}", request, utc))
+        assertEquals("Hi Ana, 10.00 RON", PaymentMessageBuilder.build("Hi {name}, {amount} {currency}", request, en, utc))
         // Link mid-paragraph: only its sentence goes.
-        assertEquals("Hi Ana! Thanks.", PaymentMessageBuilder.build("Hi {name}! Pay here {link}. Thanks.", request, utc))
+        assertEquals("Hi Ana! Thanks.", PaymentMessageBuilder.build("Hi {name}! Pay here {link}. Thanks.", request, en, utc))
     }
 
     @Test
@@ -113,7 +132,7 @@ class PaymentMessageBuilderTest {
         val requests = listOf(ana, bob).mapNotNull {
             PaymentMessageBuilder.requestFor(draft, it, MateShare(it.key, 1000, 0), "")
         }
-        val message = PaymentMessageBuilder.buildGroupMessage("Trattoria", requests)
+        val message = PaymentMessageBuilder.buildGroupMessage("Trattoria", requests, en)
         assertTrue(message.contains("• Ana: 10.00 RON\n"))
         assertFalse(message.contains("→"))
     }
@@ -124,7 +143,7 @@ class PaymentMessageBuilderTest {
         val requests = listOf(ana, bob).mapNotNull {
             PaymentMessageBuilder.requestFor(draft, it, shares.getValue(it.key), "raulal96w4")
         }
-        val message = PaymentMessageBuilder.buildGroupMessage("Trattoria", requests)
+        val message = PaymentMessageBuilder.buildGroupMessage("Trattoria", requests, en)
         assertTrue(message.contains("• Ana: 60.50 RON → https://revolut.me/raulal96w4?currency=RON&amount=6050"))
         assertTrue(message.contains("• Bob: 38.50 RON → https://revolut.me/raulal96w4?currency=RON&amount=3850"))
     }
@@ -140,5 +159,57 @@ class PaymentMessageBuilderTest {
 
         val payerTotal = split.shareFor("me")!!.totalMinor
         assertEquals(withTip.totalMinor - payerTotal, amounts.sum())
+    }
+
+    // ---- L10N-1 ---------------------------------------------------------------------
+
+    @Test
+    fun romanianStringsFormatAmountsDatesAndKeepTheLink() {
+        val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 5500, 550), "raulal96w4")!!
+        val template = "Salut, {name}! 🧾 Partea ta de la {merchant} ({date}) este {amount} {currency} ({items}). " +
+            "Apasă aici ca să-mi plătești pe Revolut: {link}\n— trimis cu CheckMate"
+        assertEquals(
+            "Salut, Ana! 🧾 Partea ta de la Trattoria (11 nov. 2026) este 60,50 RON (Pizza, ½ Wine). " +
+                "Apasă aici ca să-mi plătești pe Revolut: https://revolut.me/raulal96w4?currency=RON&amount=6050\n" +
+                "— trimis cu CheckMate",
+            PaymentMessageBuilder.build(template, request, ro, utc),
+        )
+        // Without a Revtag the link sentence still goes cleanly.
+        val noLink = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 5500, 550), "")!!
+        assertEquals(
+            "Salut, Ana! 🧾 Partea ta de la Trattoria (11 nov. 2026) este 60,50 RON (Pizza, ½ Wine).\n— trimis cu CheckMate",
+            PaymentMessageBuilder.build(template, noLink, ro, utc),
+        )
+    }
+
+    @Test
+    fun missingItemsAndMerchantUseTheGivenWords() {
+        val noName = draft.copy(merchantName = "  ")
+        val request = PaymentMessageBuilder.requestFor(noName, ana, MateShare("ana", 1000, 0), "")!!.copy(itemLabels = emptyList())
+        assertEquals("dinner: your share", PaymentMessageBuilder.build("{merchant}: {items}", request, en, utc))
+        assertEquals("cină: partea ta", PaymentMessageBuilder.build("{merchant}: {items}", request, ro, utc))
+    }
+
+    @Test
+    fun groupMessageInRomanian() {
+        val requests = listOf(ana, bob).mapNotNull {
+            PaymentMessageBuilder.requestFor(draft, it, MateShare(it.key, 5335, 0), "")
+        }
+        assertEquals(
+            "🧾 Trattoria: iată cât are de dat fiecare către Bianca:\n• Ana: 53,35 lei\n• Bob: 53,35 lei\n— trimis cu CheckMate",
+            PaymentMessageBuilder.buildGroupMessage("Trattoria", requests, ro, senderName = " Bianca "),
+        )
+        assertEquals(
+            "🧾 Trattoria: here's what everyone owes:\n• Ana: 53.35 RON\n• Bob: 53.35 RON\n— sent with CheckMate",
+            PaymentMessageBuilder.buildGroupMessage("Trattoria", requests, en),
+        )
+    }
+
+    @Test
+    fun legacyEnglishDefaultCountsAsDefault() {
+        assertTrue(UserSettingsEntity.isDefaultTemplate(UserSettingsEntity.LEGACY_DEFAULT_MESSAGE_TEMPLATE))
+        assertTrue(UserSettingsEntity.isDefaultTemplate(UserSettingsEntity.USE_DEFAULT_TEMPLATE))
+        assertTrue(UserSettingsEntity.DEFAULTS.usesDefaultTemplate)
+        assertFalse(UserSettingsEntity.isDefaultTemplate("Pay me {amount}: {link}"))
     }
 }

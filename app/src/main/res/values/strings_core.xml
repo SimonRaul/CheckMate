@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L10N-1: strings used by ViewModels, domain/data code and the Scan screen. Conventions: strings_common.xml. -->
+<resources>
+    <!-- Scan screen -->
+    <string name="scan_camera_blocked">Camera access is turned off for CheckMate. Turn it on in Settings, or pick a photo or type the bill in.</string>
+    <string name="scan_camera_needed">CheckMate needs the camera to photograph receipts. You can also pick a photo or type the bill in.</string>
+    <string name="scan_action_open_settings">Open settings</string>
+    <string name="scan_action_allow_camera">Allow camera</string>
+    <string name="scan_hint_frame">Fit the whole receipt in the frame, in good light</string>
+    <string name="scan_cd_pick_from_gallery">Pick from gallery</string>
+    <string name="scan_cd_take_photo">Take photo</string>
+    <string name="scan_reading">Reading your receipt…</string>
+    <string name="scan_error_title">Couldn\'t read the receipt</string>
+    <string name="scan_action_choose_another_photo">Choose another photo</string>
+
+    <!-- ScanError messages -->
+    <string name="scan_error_missing_api_key">AI key missing. Add GEMINI_API_KEY to .env and rebuild. You can still enter the bill manually.</string>
+    <string name="scan_error_offline">No internet connection. Check your connection or enter the bill manually.</string>
+    <string name="scan_error_invalid_api_key">The Gemini API key was rejected. Check GEMINI_API_KEY in .env.</string>
+    <string name="scan_error_model_unavailable">The Gemini model set in GEMINI_MODEL isn\'t available. Update it in .env and rebuild.</string>
+    <string name="scan_error_quota_exceeded">Gemini is busy or the free quota is used up. Try again in a minute.</string>
+    <string name="scan_error_server_error">Gemini is overloaded or had a problem. Please try again in a moment.</string>
+    <string name="scan_error_timeout">Gemini took too long to answer. Please try again.</string>
+    <string name="scan_error_blocked">Gemini refused to read this image.</string>
+    <string name="scan_error_not_a_receipt">No items found. Try a sharper, well-lit photo of the whole receipt.</string>
+    <string name="scan_error_unreadable_response">Couldn\'t understand Gemini\'s answer. Please try again.</string>
+    <string name="scan_error_image_error">Couldn\'t open that image.</string>
+
+    <!-- What a scan adds to the Review screen (OcrReceiptMapper). %1$s, %2$s: amounts with currency. -->
+    <string name="scan_item_tax">Tax</string>
+    <string name="scan_warning_discount_left_out">A discount of %1$s was left out. Lower an item\'s price to apply it.</string>
+    <string name="scan_note_suggested_tip">This bill suggests a %1$s tip. It wasn\'t added; set your tip on the next screen.</string>
+    <string name="scan_warning_tax_item">Tax was added as a separate item. Assign it to everyone to share it.</string>
+    <string name="scan_warning_items_mismatch">Items add up to %1$s but the receipt says %2$s. Check for missing or misread lines.</string>
+    <string name="scan_warning_date_unreadable">Couldn\'t read the date, so today\'s date was used.</string>
+
+    <!-- New-check flow (NewReceiptViewModel) -->
+    <string name="newcheck_payer_you">You</string>
+    <string name="newcheck_mate_already_added">%1$s is already in this split</string>
+    <string name="newcheck_save_failed">Couldn\'t save the receipt</string>
+    <!-- Name given to a check saved without a place name -->
+    <string name="newcheck_unknown_merchant">Unknown</string>
+    <!-- Group message title when the check has no place name -->
+    <string name="newcheck_group_default_merchant">Our bill</string>
+
+    <!-- FEAT-1 notice after editing a check. %1$s: possessives ("Ana\'s and Bob\'s"), %2$s: names ("Ana and Bob"). -->
+    <string name="edit_notice_possessive">%1$s\'s</string>
+    <plurals name="edit_notice_marked_unpaid">
+        <item quantity="one">%1$s share changed, so %2$s is marked unpaid.</item>
+        <item quantity="other">%1$s shares changed, so they\'re marked unpaid.</item>
+    </plurals>
+
+    <!-- Payment messages (PaymentMessageBuilder) -->
+    <string name="payment_your_share">your share</string>
+    <string name="payment_default_merchant">dinner</string>
+    <string name="payment_group_header">🧾 %1$s: here\'s what everyone owes:</string>
+    <string name="payment_group_header_sender">🧾 %1$s: here\'s what everyone owes %2$s:</string>
+    <string name="payment_signature">— sent with CheckMate</string>
+    <!-- Keep every placeholder: {name} {merchant} {date} {amount} {currency} {items} {link} -->
+    <string name="default_message_template">Hey {name}! 🧾 Your share from {merchant} ({date}) is {amount} {currency} ({items}). Tap to pay me on Revolut: {link}\n— sent with CheckMate</string>
+    <string name="share_chooser_title">Send payment request</string>
+    <string name="share_clip_label">Payment request</string>
+
+    <!-- Auth and profile ViewModels -->
+    <string name="auth_error_wrong_credentials">Username/email or password is incorrect</string>
+    <string name="profile_error_wrong_password">That password is wrong</string>
+    <string name="profile_error_wrong_current_password">That\'s not your current password</string>
+    <string name="friends_already_friend">%1$s is already a friend</string>
+    <string name="friends_deleted">%1$s deleted</string>
+
+    <!-- AccountValidator (validation_password_rule is in strings_common.xml) -->
+    <string name="validation_first_name_empty">Enter your first name</string>
+    <string name="validation_last_name_empty">Enter your last name</string>
+    <string name="validation_name_invalid">Use letters, spaces, - or \' (up to 40)</string>
+    <string name="validation_username_invalid">3–20 letters, numbers, . or _</string>
+    <string name="validation_email_invalid">Enter a valid email</string>
+    <string name="validation_username_taken">That username is taken</string>
+    <string name="validation_email_taken">An account with this email already exists</string>
+
+    <!-- RevolutLinkBuilder.revtagError -->
+    <string name="revtag_error_empty">Enter your Revolut username</string>
+    <string name="revtag_error_too_short">Too short (min. 3 characters)</string>
+    <string name="revtag_error_too_long">Too long (max. 32 characters)</string>
+    <string name="revtag_error_characters">Only letters, digits, \'.\' and \'_\'</string>
+</resources>

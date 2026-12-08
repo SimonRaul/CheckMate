@@ -2,6 +2,7 @@ package com.checkmate.domain.model
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.Locale
 
 /**
  * Item quantities in thousandths (FIX-6): 1000 = 1, 352 = 0.352 kg of something weighed.
@@ -11,8 +12,11 @@ object Quantity {
     const val ONE = 1000
     const val MAX = 999_000
 
-    /** 1000 → "1", 352 → "0.352", 2500 → "2.5" */
-    fun format(milli: Int): String = BigDecimal.valueOf(milli.toLong(), 3).stripTrailingZeros().toPlainString()
+    /** 1000 → "1", 352 → "0.352", 2500 → "2.5" ("0,352" / "2,5" in Romanian; [parse] reads both). */
+    fun format(milli: Int, locale: Locale = Locale.getDefault()): String {
+        val plain = BigDecimal.valueOf(milli.toLong(), 3).stripTrailingZeros().toPlainString()
+        return if (Money.usesDecimalComma(locale)) plain.replace('.', ',') else plain
+    }
 
     /** "0,352" / "0.352" / "2" → thousandths; null when not a positive number with ≤ 3 decimals. */
     fun parse(text: String): Int? {
@@ -38,5 +42,6 @@ object Quantity {
     fun isWhole(milli: Int) = milli % ONE == 0
 
     /** "2× Limonada", "0.352× Ciolan", or just the name for one unit. */
-    fun label(milli: Int, name: String) = if (milli == ONE) name else "${format(milli)}× $name"
+    fun label(milli: Int, name: String, locale: Locale = Locale.getDefault()) =
+        if (milli == ONE) name else "${format(milli, locale)}× $name"
 }

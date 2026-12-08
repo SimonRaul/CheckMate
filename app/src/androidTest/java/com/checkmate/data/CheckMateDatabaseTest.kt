@@ -102,7 +102,8 @@ class CheckMateDatabaseTest {
         assertEquals(userId, s.userId)
         assertEquals("RON", s.currency)
         assertEquals(10.0, s.defaultTipPercent, 0.0)
-        assertEquals(UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE, s.messageTemplate)
+        // L10N-1: stored as "use the default", which follows the app's language.
+        assertEquals(UserSettingsEntity.USE_DEFAULT_TEMPLATE, s.messageTemplate)
         assertEquals(1L, count("user_settings"))
     }
 
@@ -110,10 +111,13 @@ class CheckMateDatabaseTest {
     fun settingsUpdateIsNormalisedAndStaysSingleRow() = runTest {
         settings.update { it.copy(currency = " eur ") }
         settings.update { it.copy(defaultTipPercent = 15.0) }
+        // The old English default written by earlier versions becomes "use the default".
+        settings.update { it.copy(messageTemplate = UserSettingsEntity.LEGACY_DEFAULT_MESSAGE_TEMPLATE) }
 
         val s = settings.get()
         assertEquals("EUR", s.currency)
         assertEquals(15.0, s.defaultTipPercent, 0.0)
+        assertEquals(UserSettingsEntity.USE_DEFAULT_TEMPLATE, s.messageTemplate)
         assertEquals(1L, count("user_settings"))
     }
 

@@ -2,6 +2,7 @@ package com.checkmate.data.remote
 
 import com.checkmate.config.GeminiConfig
 import com.checkmate.domain.model.ScanResult
+import com.checkmate.testing.FakeStringResolver
 import com.checkmate.util.Clock
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
@@ -51,7 +52,7 @@ class GeminiLiveTest {
             .addConverterFactory(GeminiJson.asConverterFactory("application/json".toMediaType()))
             .build()
             .create(GeminiApi::class.java)
-        val parser = GeminiReceiptParser(api, GeminiJson, config, Clock.System)
+        val parser = GeminiReceiptParser(api, GeminiJson, config, Clock.System, FakeStringResolver())
 
         val started = System.currentTimeMillis()
         val result = parser.parse(drawReceipt(), defaultCurrency = "EUR")

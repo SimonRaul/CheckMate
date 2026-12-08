@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import com.checkmate.R
 
 /**
  * Text field that shows its error only after the person leaves the field (or after a
@@ -107,13 +109,19 @@ fun PasswordField(
             IconButton(onClick = { visible = !visible }) {
                 Icon(
                     if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = if (visible) "Hide password" else "Show password",
+                    contentDescription = stringResource(
+                        if (visible) R.string.components_cd_hide_password else R.string.components_cd_show_password,
+                    ),
                 )
             }
         },
     )
 }
 
+/**
+ * English text of [R.string.components_revtag_helper], kept only so UI tests
+ * (AuthScreensTest) can find the helper node. The UI reads the string resource.
+ */
 const val REVTAG_HELPER = "Lets mates pay you with one tap on Revolut"
 
 /**
@@ -131,11 +139,11 @@ fun RevtagField(
     ValidatedTextField(
         value = value,
         onValueChange = { onValueChange(it.removePrefix("@").trim()) },
-        label = "Revtag (optional)",
+        label = stringResource(R.string.label_revtag_optional),
         error = error,
         modifier = modifier,
         forceShowError = forceShowError,
-        helper = REVTAG_HELPER,
+        helper = stringResource(R.string.components_revtag_helper),
         prefix = "@",
         imeAction = imeAction,
     )

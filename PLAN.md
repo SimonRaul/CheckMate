@@ -109,45 +109,64 @@ app/src/main/java/com/checkmate/
 
 ## 4. Database Schema (Room / SQLite)
 
-Database `checkmate.db`, version 1, `exportSchema = true` (JSON written to `app/schemas/` for the report).
+Database `checkmate.db`, **version 3**, `exportSchema = true` (JSON for every version in `app/schemas/`).
+Migrations are explicit and tested (`MigrationTest`):
 
-### 4.1 `receipts`
+| Version | Change |
+|---|---|
+| 1 | First release: receipts, items, mates, item_assignments, contacts, singleton user_settings |
+| 2 | Local accounts: new `users` table; `receipts`, `contacts` and `user_settings` get `user_id` (FK → users, ON DELETE CASCADE). The first account created on the phone claims the data from before accounts. Revtag moves from settings to the user |
+| 3 | Decimal quantities: `items.quantity` (whole units) → `items.quantity_milli` (thousandths, 1000 = 1) |
+
+Every query is scoped to the signed-in user (`WHERE user_id = :userId`). Money is always INTEGER minor units (bani/cents).
+
+### 4.1 `users`
 | Column | Type | Constraints |
 |---|---|---|
 | `id` | INTEGER | **PK**, autoGenerate |
-| `merchant_name` | TEXT | NOT NULL, default `'Unknown'` |
-| `receipt_date` | INTEGER | NOT NULL (epoch millis) |
+| `first_name`, `last_name` | TEXT | NOT NULL |
+| `username` | TEXT | NOT NULL, COLLATE NOCASE, **unique** |
+| `email` | TEXT | NOT NULL, COLLATE NOCASE, **unique** |
+| `password_hash`, `password_salt` | TEXT | NOT NULL (PBKDF2-HMAC-SHA256, 120 000 iterations, 16-byte salt) |
+| `revtag` | TEXT | NULL (optional; stored without `@`) |
 | `created_at` | INTEGER | NOT NULL |
+
+### 4.2 `receipts`
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | INTEGER | **PK**, autoGenerate |
+| `user_id` | INTEGER | **FK → users.id ON DELETE CASCADE**, indexed |
+| `merchant_name` | TEXT | NOT NULL (cleaned on import: "TRATTORIA ROMA SRL" → "Trattoria Roma") |
+| `receipt_date` | INTEGER | NOT NULL (epoch millis), indexed |
+| `created_at` | INTEGER | NOT NULL (kept when the check is edited) |
 | `currency` | TEXT | NOT NULL (ISO-4217, e.g. `RON`) |
 | `subtotal_minor` | INTEGER | NOT NULL (sum of items) |
 | `tip_minor` | INTEGER | NOT NULL, default 0 |
 | `tip_percent` | REAL | NULL (stored if the user chose a %) |
 | `total_minor` | INTEGER | NOT NULL (subtotal + tip) |
 | `image_path` | TEXT | NULL (internal file path) |
-| `ocr_raw_json` | TEXT | NULL (raw Gemini response, for debugging) |
+| `ocr_raw_json` | TEXT | NULL (raw Gemini answer, for debugging) |
 | `note` | TEXT | NULL |
 
-Index: `receipt_date`.
-
-### 4.2 `items`
+### 4.3 `items`
 | Column | Type | Constraints |
 |---|---|---|
 | `id` | INTEGER | **PK**, autoGenerate |
 | `receipt_id` | INTEGER | **FK → receipts.id ON DELETE CASCADE**, indexed |
 | `name` | TEXT | NOT NULL |
-| `quantity` | INTEGER | NOT NULL, default 1 |
+| `quantity_milli` | INTEGER | NOT NULL, default 1000 (thousandths: 352 = 0.352 kg) |
 | `unit_price_minor` | INTEGER | NOT NULL |
-| `total_price_minor` | INTEGER | NOT NULL (qty × unit, or as printed) |
+| `total_price_minor` | INTEGER | NOT NULL (line total as printed; this is what gets split) |
 | `position` | INTEGER | NOT NULL (display order) |
 
-### 4.3 `mates`  (participants in one receipt)
+### 4.4 `mates`  (people in one check)
 | Column | Type | Constraints |
 |---|---|---|
 | `id` | INTEGER | **PK**, autoGenerate |
 | `receipt_id` | INTEGER | **FK → receipts.id ON DELETE CASCADE**, indexed |
-| `contact_id` | INTEGER | **FK → contacts.id ON DELETE SET NULL**, NULL, indexed |
-| `display_name` | TEXT | NOT NULL (copied so history survives contact deletion) |
-| `is_payer` | INTEGER (bool) | NOT NULL, default 0 (the app user, owes nothing to self) |
+| `contact_id` | INTEGER | **FK → contacts.id ON DELETE SET NULL**, NULL, indexed (set only for saved friends) |
+| `display_name` | TEXT | NOT NULL (copied so history survives deleting the friend) |
+| `is_payer` | INTEGER (bool) | NOT NULL, default 0 (the app user, owes nothing) |
 | `subtotal_minor` | INTEGER | NOT NULL (computed at save) |
 | `tip_share_minor` | INTEGER | NOT NULL |
 | `amount_owed_minor` | INTEGER | NOT NULL |
@@ -156,50 +175,53 @@ Index: `receipt_date`.
 
 Unique index: (`receipt_id`, `display_name`).
 
-### 4.4 `item_assignments`  (junction table, M:N items ↔ mates)
+### 4.5 `item_assignments`  (junction table, M:N items ↔ mates)
 | Column | Type | Constraints |
 |---|---|---|
 | `item_id` | INTEGER | **PK part**, **FK → items.id ON DELETE CASCADE** |
 | `mate_id` | INTEGER | **PK part**, **FK → mates.id ON DELETE CASCADE**, indexed |
-| `share_weight` | INTEGER | NOT NULL, default 1 (for uneven splits, e.g. 2 of 3 pizzas) |
+| `share_weight` | INTEGER | NOT NULL, default 1 (uneven splits, e.g. 2 : 1) |
 
 Composite **PK (`item_id`, `mate_id`)**.
 
-### 4.5 `contacts`  (nice-to-have: saved friends for quick re-use)
+### 4.6 `contacts`  (saved friends; only saved on purpose)
 | Column | Type | Constraints |
 |---|---|---|
 | `id` | INTEGER | **PK**, autoGenerate |
-| `name` | TEXT | NOT NULL, unique |
-| `phone` | TEXT | NULL (lets the share sheet target the right chat) |
+| `user_id` | INTEGER | **FK → users.id ON DELETE CASCADE**, indexed |
+| `name` | TEXT | NOT NULL; **unique per user** (`user_id`, `name`) |
+| `phone` | TEXT | NULL |
 | `color_hex` | TEXT | NOT NULL (avatar colour) |
-| `last_used_at` | INTEGER | NOT NULL (sorts recent friends first) |
+| `last_used_at` | INTEGER | NOT NULL (recent friends first) |
 
-### 4.6 `user_settings`  (single-row table)
+### 4.7 `user_settings`  (one row per user)
 | Column | Type | Constraints |
 |---|---|---|
-| `id` | INTEGER | **PK**, always `1` (singleton) |
-| `revtag` | TEXT | NOT NULL, default `''` (stored without `@`) |
-| `currency` | TEXT | NOT NULL, default `'RON'` |
-| `display_name` | TEXT | NOT NULL, default `''` |
-| `default_tip_percent` | REAL | NOT NULL, default 10.0 |
-| `message_template` | TEXT | NOT NULL, default template (§5.3) |
+| `id` | INTEGER | **PK**, autoGenerate |
+| `user_id` | INTEGER | **FK → users.id ON DELETE CASCADE**, **unique** |
+| `currency` | TEXT | NOT NULL (default `RON`) |
+| `default_tip_percent` | REAL | NOT NULL (one of 0/5/10/15/20, `TipPresets`) |
+| `message_template` | TEXT | NOT NULL (empty = the default template for the phone's language) |
 
-A `RoomDatabase.Callback.onCreate` seeds the singleton row. `SettingsDao.observe(): Flow<UserSettingsEntity>` reads it and `upsert()` writes it.
+The row is created when the account is registered.
 
-### 4.7 Relations & ER summary
+### 4.8 Relations & ER summary
 ```
-receipts 1───* items 1───* item_assignments *───1 mates *───1 receipts
-contacts 1───* mates (optional)
-user_settings (singleton, standalone)
+users 1───* receipts 1───* items 1───* item_assignments *───1 mates *───1 receipts
+users 1───* contacts 1───* mates (optional link, SET NULL)
+users 1───1 user_settings
 ```
-Room relation POJOs: `ReceiptWithDetails { receipt, items: List<ItemWithMates>, mates: List<MateEntity> }`, loaded with `@Transaction @Query`.
+Deleting a user deletes everything of theirs (CASCADE), and the app deletes their bill photos.
+Room relation POJOs: `ReceiptWithDetails { receipt, items: List<ItemWithAssignments>, mates: List<MateEntity> }`, loaded with `@Transaction @Query`.
 
-**Key DAO methods**
-- `ReceiptDao.observeAllWithSummary(): Flow<List<ReceiptSummary>>` (joins mates to get the paid/total counts)
-- `ReceiptDao.observeById(id): Flow<ReceiptWithDetails>`
-- `ReceiptRepository.saveReceipt(draft, shares): Long` runs in one `@Transaction`. It inserts the receipt, then the items, then the mates (and upserts their contacts), then the assignments.
+**Key DAO / repository methods**
+- `ReceiptDao.observeSummaries(userId, query): Flow<List<ReceiptSummary>>` (paid/total counts and what is still owed per check)
+- `ReceiptDao.observeById(userId, id): Flow<ReceiptWithDetails?>`
+- `ReceiptRepository.saveReceipt(draft, shares): Long` — one transaction: receipt → items → mates → assignments
+- `ReceiptRepository.updateReceipt(id, draft, shares)` — edit a saved check in one transaction; keeps id, photo and creation date; a paid mate keeps that status only if their amount is unchanged
 - `MateDao.setPaid(mateId, paid, timestamp)`
-- `ReceiptDao.delete(id)`, which cascades to everything below it. The image file is deleted as well.
+- `ReceiptRepository.deleteReceipt(id)` cascades to everything below it and deletes the photo; the UI defers it 5 s for Undo (`PendingReceiptDeletes`)
+- `ContactDao.observeBalances(userId)` / `observeChecks(userId, contactId)` — what each friend still owes, and their checks
 
 ---
 

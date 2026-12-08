@@ -21,19 +21,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
+import com.checkmate.text.UiText
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed interface AccountResult {
     data object Success : AccountResult
-    data class Invalid(val errors: Map<AccountField, String>) : AccountResult
+    data class Invalid(val errors: Map<AccountField, UiText>) : AccountResult
 }
 
 sealed interface PasswordChangeResult {
     data object Success : PasswordChangeResult
     data object WrongCurrentPassword : PasswordChangeResult
-    data class InvalidNewPassword(val message: String) : PasswordChangeResult
+    data class InvalidNewPassword(val message: UiText) : PasswordChangeResult
 }
 
 /**
@@ -176,7 +177,7 @@ class AuthRepository @Inject constructor(
         return true
     }
 
-    private suspend fun uniquenessErrors(username: String, email: String, exceptId: Long = 0) = buildMap {
+    private suspend fun uniquenessErrors(username: String, email: String, exceptId: Long = 0) = buildMap<AccountField, UiText> {
         if (users.usernameTaken(username, exceptId)) put(AccountField.USERNAME, AccountValidator.USERNAME_TAKEN)
         if (users.emailTaken(email, exceptId)) put(AccountField.EMAIL, AccountValidator.EMAIL_TAKEN)
     }

@@ -88,18 +88,33 @@ The message text comes from an editable template with placeholders `{name} {merc
 
 ## 4. Database (Room / SQLite)
 
-Six tables. All money columns are `INTEGER` minor units. The schema is exported to [app/schemas/](app/schemas).
+Seven tables, schema **version 3**. All money columns are `INTEGER` minor units. Every version's schema is exported to [app/schemas/](app/schemas), and the migrations 1→2 (accounts) and 2→3 (decimal quantities) are tested in `MigrationTest`.
 
 ```mermaid
 erDiagram
+    users ||--o{ receipts : "owns"
+    users ||--o{ contacts : "saves"
+    users ||--|| user_settings : "has"
     receipts ||--o{ items : "has"
     receipts ||--o{ mates : "split between"
     items ||--o{ item_assignments : "assigned via"
     mates ||--o{ item_assignments : "assigned via"
     contacts |o--o{ mates : "saved as"
 
+    users {
+        INTEGER id PK
+        TEXT first_name
+        TEXT last_name
+        TEXT username "unique, NOCASE"
+        TEXT email "unique, NOCASE"
+        TEXT password_hash "PBKDF2"
+        TEXT password_salt
+        TEXT revtag "optional"
+        INTEGER created_at
+    }
     receipts {
         INTEGER id PK
+        INTEGER user_id FK "CASCADE"
         TEXT merchant_name
         INTEGER receipt_date
         INTEGER created_at
@@ -116,7 +131,7 @@ erDiagram
         INTEGER id PK
         INTEGER receipt_id FK "CASCADE"
         TEXT name
-        INTEGER quantity
+        INTEGER quantity_milli "1000 = 1"
         INTEGER unit_price_minor
         INTEGER total_price_minor
         INTEGER position
@@ -140,25 +155,26 @@ erDiagram
     }
     contacts {
         INTEGER id PK
-        TEXT name "unique, NOCASE"
+        INTEGER user_id FK "CASCADE"
+        TEXT name "unique per user"
         TEXT phone
         TEXT color_hex
         INTEGER last_used_at
     }
     user_settings {
-        INTEGER id PK "always 1"
-        TEXT revtag
+        INTEGER id PK
+        INTEGER user_id FK "CASCADE, unique"
         TEXT currency
-        TEXT display_name
         REAL default_tip_percent
-        TEXT message_template
+        TEXT message_template "empty = default for the language"
     }
 ```
 
-- **`user_settings`** is a single-row table (id = 1). It's seeded with defaults when the database is created and stores the `revtag` and `currency`.
+- **Accounts are local.** Passwords are stored only as a salted PBKDF2-HMAC-SHA256 hash. Every query is scoped to the signed-in user; deleting the account cascades to all of that user's checks, friends and settings, and deletes their bill photos.
 - **`item_assignments`** is the many-to-many link between items and mates. One shared item has one row per person, and `share_weight` allows uneven splits.
-- Deleting a receipt **cascades** to its items, mates and assignments, and its photo is deleted too. Deleting a saved contact sets `contact_id` to NULL, so old receipts keep the name.
-- A receipt is saved in **one transaction**: either everything is written or nothing is.
+- **`quantity_milli`** stores quantities in thousandths, so weighed items (`0.352 × 190.00 = 66.88`) are exact. The printed line total is what gets split.
+- Deleting a check **cascades** to its items, mates and assignments, and its photo is deleted too (after the 5-second Undo window). Deleting a saved friend sets `contact_id` to NULL, so old checks keep the name.
+- A check is saved, and edited, in **one transaction**: either everything is written or nothing is. Editing keeps the check's id, photo and creation date.
 
 ---
 

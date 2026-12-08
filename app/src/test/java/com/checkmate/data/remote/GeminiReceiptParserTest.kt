@@ -3,6 +3,7 @@ package com.checkmate.data.remote
 import com.checkmate.config.GeminiConfig
 import com.checkmate.domain.model.ScanError
 import com.checkmate.domain.model.ScanResult
+import com.checkmate.testing.FakeStringResolver
 import com.checkmate.util.Clock
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
@@ -50,7 +51,7 @@ class GeminiReceiptParserTest {
     private val image = byteArrayOf(1, 2, 3, 4)
 
     private fun parser(api: GeminiApi, key: String = "test-key", fallback: String = "") =
-        GeminiReceiptParser(api, GeminiJson, GeminiConfig(key, "gemini-test", fallback), Clock { 0L })
+        GeminiReceiptParser(api, GeminiJson, GeminiConfig(key, "gemini-test", fallback), Clock { 0L }, FakeStringResolver())
             .apply { zone = ZoneOffset.UTC }
 
     @Test

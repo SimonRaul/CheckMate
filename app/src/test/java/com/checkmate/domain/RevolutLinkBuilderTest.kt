@@ -1,5 +1,7 @@
 package com.checkmate.domain
 
+import com.checkmate.R
+import com.checkmate.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -48,7 +50,9 @@ class RevolutLinkBuilderTest {
     fun revtagValidation() {
         assertNull(RevolutLinkBuilder.revtagError("raulal96w4"))
         assertNull(RevolutLinkBuilder.revtagError("@ana_pop.92"))
-        assertNotNull(RevolutLinkBuilder.revtagError(""))
+        assertEquals(UiText.Res(R.string.revtag_error_empty), RevolutLinkBuilder.revtagError(""))
+        assertEquals(UiText.Res(R.string.revtag_error_too_long), RevolutLinkBuilder.revtagError("a".repeat(33)))
+        assertEquals(UiText.Res(R.string.revtag_error_characters), RevolutLinkBuilder.revtagError("ana pop"))
         assertNotNull(RevolutLinkBuilder.revtagError("@"))
         assertNotNull(RevolutLinkBuilder.revtagError("ab"))
         assertNotNull(RevolutLinkBuilder.revtagError("a".repeat(33)))

@@ -66,6 +66,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.checkmate.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.checkmate.domain.model.DraftItem
 import com.checkmate.domain.model.Money
@@ -87,6 +90,7 @@ fun ReviewItemsScreen(
     onNext: () -> Unit,
     onDiscard: () -> Unit,
 ) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDiscard by remember { mutableStateOf(false) }
     if (confirmDiscard) {
         DiscardCheckDialog(
@@ -96,12 +100,12 @@ fun ReviewItemsScreen(
                 onDiscard()
             },
             onKeepEditing = { confirmDiscard = false },
-            editing = viewModel.uiState.value.editing,
+            editing = state.editing,
         )
     }
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val draft = state.draft
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     var showDatePicker by remember { mutableStateOf(false) }
     // UI-3: rows are one line each; tapping one edits it in a bottom sheet.
     var editingKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,8 +120,12 @@ fun ReviewItemsScreen(
         when (event) {
             is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
             is NewReceiptEvent.ItemRemoved -> {
-                val name = event.item.name.ifBlank { "Item" }
-                val result = snackbar.showSnackbar("$name removed", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                val name = event.item.name.ifBlank { resources.getString(R.string.label_item) }
+                val result = snackbar.showSnackbar(
+                    resources.getString(R.string.review_item_removed, name),
+                    actionLabel = resources.getString(R.string.action_undo),
+                    duration = SnackbarDuration.Short,
+                )
                 if (result == SnackbarResult.ActionPerformed) viewModel.restoreItem(event)
             }
             else -> Unit
@@ -128,12 +136,12 @@ fun ReviewItemsScreen(
         containerColor = CheckMateTheme.colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text(if (state.editing) "Edit check" else "Check the items") },
+                title = { Text(stringResource(if (state.editing) R.string.action_edit_check else R.string.review_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = CheckMateTheme.colors.desk),
                 navigationIcon = {
                     // FEAT-1: leaving an edited check asks first; a new check just goes back to Scan.
                     IconButton(onClick = { if (state.editing && state.hasUnsavedWork) confirmDiscard = true else onBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
                     }
                 },
             )
@@ -143,20 +151,20 @@ fun ReviewItemsScreen(
             Surface(color = CheckMateTheme.colors.paper, shadowElevation = 8.dp) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("Subtotal", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.label_subtotal), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                         MoneyText(draft.subtotalMinor, draft.currency, style = MoneyType.large)
                     }
                     if (!state.itemsValid) {
                         Text(
-                            if (draft.items.isEmpty()) "Add at least one item" else "Give every item a name",
+                            stringResource(if (draft.items.isEmpty()) R.string.review_error_no_items else R.string.review_error_unnamed_items),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
                     // FIX-10: an explicit way out of the check, next to the way forward.
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = { confirmDiscard = true }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                        Button(onClick = onNext, enabled = state.itemsValid, modifier = Modifier.weight(1f)) { Text("Continue") }
+                        OutlinedButton(onClick = { confirmDiscard = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_cancel)) }
+                        Button(onClick = onNext, enabled = state.itemsValid, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_continue)) }
                     }
                 }
             }
@@ -171,8 +179,8 @@ fun ReviewItemsScreen(
                 OutlinedTextField(
                     value = draft.merchantName,
                     onValueChange = viewModel::setMerchant,
-                    label = { Text("Place") },
-                    placeholder = { Text("e.g. Trattoria Roma") },
+                    label = { Text(stringResource(R.string.review_label_place)) },
+                    placeholder = { Text(stringResource(R.string.review_placeholder_place)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth(),
@@ -189,7 +197,7 @@ fun ReviewItemsScreen(
             }
             if (state.warnings.isNotEmpty()) item { WarningCard(state.warnings) }
             if (state.notes.isNotEmpty()) item { InfoCard(state.notes) }
-            item { SectionTitle("Items (${draft.items.size})") }
+            item { SectionTitle(stringResource(R.string.review_items_title, draft.items.size)) }
             items(draft.items, key = { it.key }) { item ->
                 SwipeToDeleteRow(onDelete = { viewModel.removeItem(item.key) }, modifier = Modifier.animateItem()) {
                     CompactItemRow(item, onClick = { editingKey = item.key })
@@ -198,7 +206,7 @@ fun ReviewItemsScreen(
             item {
                 TextButton(onClick = { editingKey = viewModel.addItem() }) {
                     Icon(Icons.Filled.Add, contentDescription = null)
-                    Text("Add item", modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.review_action_add_item), modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -234,9 +242,9 @@ fun ReviewItemsScreen(
                 TextButton(onClick = {
                     pickerState.selectedDateMillis?.let { viewModel.setDate(Dates.fromPickerMillis(it)) }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.action_ok)) }
             },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.action_cancel)) } },
         ) { DatePicker(pickerState) }
     }
 }
@@ -254,7 +262,7 @@ private fun CompactItemRow(item: DraftItem, onClick: () -> Unit) {
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (unnamed) "Unnamed item" else item.name,
+                if (unnamed) stringResource(R.string.review_unnamed_item) else item.name,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (unnamed) MaterialTheme.colorScheme.error else colors.ink,
                 maxLines = 1,
@@ -262,7 +270,7 @@ private fun CompactItemRow(item: DraftItem, onClick: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                " · ${Quantity.format(item.quantityMilli)} × ${Money.format(item.unitPriceMinor)} = ",
+                stringResource(R.string.review_row_math, Quantity.format(item.quantityMilli), Money.format(item.unitPriceMinor)),
                 style = MoneyType.line,
                 color = colors.inkMuted,
                 maxLines = 1,
@@ -309,11 +317,11 @@ private fun ItemEditor(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Edit item", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.review_edit_item_title), style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
             value = item.name,
             onValueChange = onName,
-            label = { Text("Item") },
+            label = { Text(stringResource(R.string.label_item)) },
             isError = item.name.isBlank(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -323,11 +331,11 @@ private fun ItemEditor(
             if (Quantity.isWhole(item.quantityMilli)) {
                 val units = item.quantityMilli / Quantity.ONE
                 IconButton(onClick = { onQuantity(item.quantityMilli - Quantity.ONE) }, enabled = units > 1) {
-                    Icon(Icons.Filled.Remove, contentDescription = "Fewer")
+                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.review_cd_fewer))
                 }
                 Text("$units×", style = MaterialTheme.typography.titleMedium)
                 IconButton(onClick = { onQuantity(item.quantityMilli + Quantity.ONE) }) {
-                    Icon(Icons.Filled.Add, contentDescription = "More")
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.review_cd_more))
                 }
             } else {
                 // FIX-6: weighed items (0.352 kg) get a text field instead of a ±1 stepper.
@@ -336,24 +344,28 @@ private fun ItemEditor(
             MoneyField(
                 valueMinor = item.unitPriceMinor,
                 onValueChange = onUnitPrice,
-                label = "Price each",
+                label = stringResource(R.string.review_label_price_each),
                 suffix = currency,
                 resetKey = item.key,
                 modifier = Modifier.weight(1f),
             )
         }
         Text(
-            "${Quantity.format(item.quantityMilli)} × ${Money.format(item.unitPriceMinor)} = " +
+            stringResource(
+                R.string.review_editor_math,
+                Quantity.format(item.quantityMilli),
+                Money.format(item.unitPriceMinor),
                 Money.format(item.totalPriceMinor, currency),
+            ),
             style = MoneyType.line,
             color = CheckMateTheme.colors.inkMuted,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.Delete, contentDescription = null)
-                Text("Delete", modifier = Modifier.padding(start = 8.dp))
+                Text(stringResource(R.string.action_delete), modifier = Modifier.padding(start = 8.dp))
             }
-            Button(onClick = onDone, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Done") }
+            Button(onClick = onDone, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.action_done)) }
         }
     }
 }
@@ -369,7 +381,7 @@ private fun QuantityField(milli: Int, onChange: (Int) -> Unit, resetKey: Any, mo
             text = new
             Quantity.parse(new)?.let(onChange)
         },
-        label = { Text("Qty") },
+        label = { Text(stringResource(R.string.review_label_qty)) },
         isError = !valid,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

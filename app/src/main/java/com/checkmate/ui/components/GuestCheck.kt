@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
+import com.checkmate.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -172,10 +174,11 @@ fun LeaderRow(
     amountColor: Color = CheckMateTheme.colors.ink,
 ) {
     val amount = if (currency != null) Money.format(amountMinor, currency) else Money.format(amountMinor)
+    val description = stringResource(R.string.components_leader_row_description, label, amount)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = "$label, $amount" },
+            .semantics(mergeDescendants = true) { contentDescription = description },
     ) {
         val labelMax = maxWidth * 0.66f
         // Only the dots flex, so every amount ends on the same right edge (a receipt column).
@@ -241,11 +244,12 @@ fun SettledSeal(animateIn: Boolean, modifier: Modifier = Modifier, size: Dp = 56
     }
     val green = CheckMateTheme.colors.checkGreen
     val tick = MaterialTheme.colorScheme.onPrimary
+    val description = stringResource(R.string.label_all_settled)
     Canvas(
         modifier
             .size(size)
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-            .semantics { contentDescription = "All settled" },
+            .semantics { contentDescription = description },
     ) {
         drawCircle(green)
         val path = Path().apply {

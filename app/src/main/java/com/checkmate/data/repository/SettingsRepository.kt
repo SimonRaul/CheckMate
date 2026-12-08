@@ -42,7 +42,8 @@ class SettingsRepository @Inject constructor(
         fun normalize(s: UserSettingsEntity): UserSettingsEntity = s.copy(
             currency = s.currency.trim().uppercase(),
             defaultTipPercent = s.defaultTipPercent.coerceIn(0.0, 100.0),
-            messageTemplate = s.messageTemplate.ifBlank { UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE },
+            // L10N-1: the default is stored as "use the default", so it follows the app's language.
+            messageTemplate = if (s.usesDefaultTemplate) UserSettingsEntity.USE_DEFAULT_TEMPLATE else s.messageTemplate,
         )
     }
 }

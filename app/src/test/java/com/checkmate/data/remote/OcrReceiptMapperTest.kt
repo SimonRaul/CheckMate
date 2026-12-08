@@ -1,5 +1,8 @@
 package com.checkmate.data.remote
 
+import com.checkmate.R
+import com.checkmate.text.MoneyArg
+import com.checkmate.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,7 +15,7 @@ class OcrReceiptMapperTest {
     private val utc = ZoneOffset.UTC
     private val now = 1_700_000_000_000L
 
-    private fun map(ocr: OcrReceipt) = OcrReceiptMapper.map(ocr, defaultCurrency = "RON", nowMillis = now, zone = utc)
+    private fun map(ocr: OcrReceipt) = OcrReceiptMapper.map(ocr, defaultCurrency = "RON", nowMillis = now, taxItemName = "Tax", zone = utc)
 
     @Test
     fun romanianReceiptWithCommaDecimals() {
@@ -63,9 +66,10 @@ class OcrReceiptMapperTest {
     @Test
     fun mismatchWithPrintedTotalIsAWarning() {
         val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1.0, "40", "40")), total = "55.00"))
-        assertEquals(1, result.warnings.size)
-        assertTrue(result.warnings[0].contains("40.00 RON"))
-        assertTrue(result.warnings[0].contains("55.00 RON"))
+        assertEquals(
+            listOf(UiText.Res(R.string.scan_warning_items_mismatch, listOf(MoneyArg(4000, "RON"), MoneyArg(5500, "RON")))),
+            result.warnings,
+        )
     }
 
     @Test
@@ -81,12 +85,13 @@ class OcrReceiptMapperTest {
         // US style: subtotal 40 + tax 3.20 = total 43.20
         val result = OcrReceiptMapper.map(
             OcrReceipt(currency = "USD", items = listOf(OcrItem("Burger", 1.0, "40", "40")), tax = "3.20", total = "43.20"),
-            defaultCurrency = "RON", nowMillis = now, zone = utc,
+            defaultCurrency = "RON", nowMillis = now, taxItemName = "Taxe", zone = utc,
         )
-        assertEquals(listOf("Burger", "Tax"), result.draft.items.map { it.name })
+        // The item is named in the app's language (the parser passes the resource).
+        assertEquals(listOf("Burger", "Taxe"), result.draft.items.map { it.name })
         assertEquals(320L, result.draft.items[1].totalPriceMinor)
         assertEquals("USD", result.draft.currency)
-        assertEquals(1, result.warnings.size)
+        assertEquals(listOf(UiText.Res(R.string.scan_warning_tax_item)), result.warnings)
     }
 
     @Test
@@ -100,7 +105,10 @@ class OcrReceiptMapperTest {
     fun discountsAreLeftOutWithAWarning() {
         val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1.0, "40", "40"), OcrItem("Happy hour", 1.0, "-5", "-5"))))
         assertEquals(listOf("Pizza"), result.draft.items.map { it.name })
-        assertTrue(result.warnings.single().contains("5.00 RON"))
+        assertEquals(
+            UiText.Res(R.string.scan_warning_discount_left_out, listOf(MoneyArg(500, "RON"))),
+            result.warnings.single(),
+        )
     }
 
     @Test
@@ -114,7 +122,7 @@ class OcrReceiptMapperTest {
     fun unreadableDateUsesNowWithWarning() {
         val result = map(OcrReceipt(date = "yesterday-ish", items = listOf(OcrItem("A", 1.0, "1", "1"))))
         assertEquals(now, result.draft.receiptDate)
-        assertTrue(result.warnings.single().contains("date"))
+        assertEquals(UiText.Res(R.string.scan_warning_date_unreadable), result.warnings.single())
     }
 
     @Test

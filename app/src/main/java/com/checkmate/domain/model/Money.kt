@@ -2,6 +2,8 @@ package com.checkmate.domain.model
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 /**
  * Money helpers. CheckMate stores every amount as a Long number of minor units
@@ -17,11 +19,30 @@ object Money {
     /** 1000 → 10.00 */
     fun toMajor(minor: Long): BigDecimal = BigDecimal.valueOf(minor, 2)
 
-    /** 1000 → "10.00" (always '.' and 2 decimals: used in messages and links). */
-    fun format(minor: Long): String = toMajor(minor).toPlainString()
+    /**
+     * 1000 → "10.00" in English, "10,00" in Romanian (L10N-1). Always 2 decimals and no
+     * grouping, so a text field can show it and [parseToMinor] reads it back in any locale.
+     * Revolut links don't use this: they carry integer minor units.
+     */
+    fun format(minor: Long, locale: Locale = Locale.getDefault()): String {
+        val plain = toMajor(minor).toPlainString()
+        return if (usesDecimalComma(locale)) plain.replace('.', ',') else plain
+    }
 
-    /** 1000, "RON" → "10.00 RON" */
-    fun format(minor: Long, currency: String): String = "${format(minor)} $currency"
+    /** 1000, "RON" → "10.00 RON" in English, "10,00 lei" in Romanian; other codes stay ISO ("10,00 EUR"). */
+    fun format(minor: Long, currency: String, locale: Locale = Locale.getDefault()): String =
+        "${format(minor, locale)} ${currencyLabel(currency, locale)}"
+
+    /** How the currency is written after an amount: the ISO code, except RON in Romanian. */
+    fun currencyLabel(currency: String, locale: Locale = Locale.getDefault()): String =
+        if (currency.equals("RON", ignoreCase = true) && locale.language == "ro") RON_LOCAL_NAME else currency
+
+    /** Romanian name of the leu, used in place of the code (locale data, like a currency symbol). */
+    private const val RON_LOCAL_NAME = "lei"
+
+    /** Only ',' or '.' are used, so formatted amounts always parse back. */
+    internal fun usesDecimalComma(locale: Locale): Boolean =
+        DecimalFormatSymbols.getInstance(locale).decimalSeparator == ','
 
     /**
      * Parses a price as printed on a receipt or typed by the user into minor units.

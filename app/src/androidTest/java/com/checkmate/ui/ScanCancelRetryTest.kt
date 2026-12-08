@@ -1,5 +1,6 @@
 package com.checkmate.ui
 
+import com.checkmate.text.AndroidStringResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -76,7 +77,7 @@ class ScanCancelRetryTest {
         val contacts = ContactRepository(db.contactDao(), session, clock)
         val config = GeminiConfig("test-key", "test")
         return NewReceiptViewModel(
-            parser = GeminiReceiptParser(api, GeminiJson, config, clock),
+            parser = GeminiReceiptParser(api, GeminiJson, config, clock, AndroidStringResolver(context)),
             images = ImageProcessor(context),
             settingsRepository = SettingsRepository(db.settingsDao(), session),
             contactRepository = contacts,
@@ -84,6 +85,7 @@ class ScanCancelRetryTest {
             authRepository = auth,
             appPreferences = AppPreferences(context),
             geminiConfig = config,
+            strings = AndroidStringResolver(context),
         )
     }
 

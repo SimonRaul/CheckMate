@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Romanian for values/strings_profile.xml. Conventions and style guide: values/strings_common.xml. -->
+<resources>
+    <string name="auth_tagline">Împarte nota.\nPrimește banii înapoi.</string>
+    <string name="auth_label_username_or_email">Nume de utilizator sau email</string>
+    <string name="auth_try_again_in_seconds">Încearcă din nou peste %1$d s</string>
+    <string name="auth_action_sign_in">Conectează-te</string>
+    <string name="auth_action_new_here">Nu ai cont? Creează unul</string>
+    <string name="auth_cd_back_to_sign_in">Înapoi la conectare</string>
+    <string name="auth_action_have_account">Ai deja cont? Conectează-te</string>
+    <string name="auth_stored_on_phone">Contul tău e salvat doar pe acest telefon.</string>
+
+    <string name="components_cd_warning">De verificat</string>
+    <string name="components_cd_info">Informație</string>
+    <string name="components_label_currency">Monedă</string>
+    <string name="components_cd_show_password">Arată parola</string>
+    <string name="components_cd_hide_password">Ascunde parola</string>
+    <string name="components_revtag_helper">Ceilalți îți pot plăti pe Revolut dintr-o singură atingere</string>
+    <string name="components_leader_row_description">%1$s, %2$s</string>
+
+    <string name="profile_section_account">Cont</string>
+    <string name="profile_section_payments">Plăți</string>
+    <string name="profile_revtag_not_set">Nu e setat. Adaugă-l ca să incluzi linkuri Revolut</string>
+    <string name="profile_currency_hint">Se folosește pentru notele noi.</string>
+    <string name="profile_section_splitting">Împărțire</string>
+    <string name="profile_default_tip">Bacșiș implicit</string>
+    <string name="profile_tip_percent">%1$d%%</string>
+    <string name="profile_section_more">Mai multe</string>
+    <string name="profile_payment_message_subtitle">Ce primesc cei cu care împarți nota</string>
+    <string name="profile_friends_with_count">Prieteni (%1$d)</string>
+    <string name="profile_friends_subtitle">Persoanele cu care împarți des</string>
+    <string name="profile_sign_out_title">Te deconectezi de la CheckMate?</string>
+    <string name="profile_sign_out_body">Notele tale rămân pe acest telefon. Conectează-te din nou ca să le vezi.</string>
+    <string name="profile_delete_account_title">Îți ștergi contul?</string>
+    <string name="profile_delete_account_body">Notele și prietenii tăi de pe acest telefon se vor șterge. Acțiunea nu poate fi anulată.</string>
+
+    <string name="profile_label_new_password">Parola nouă</string>
+
+    <string name="profile_label_template">Șablon</string>
+    <string name="profile_template_placeholders">Variabile: {name} {merchant} {date} {amount} {currency} {items} {link}</string>
+    <string name="profile_action_reset_template">Revino la mesajul implicit</string>
+    <string name="profile_preview">Previzualizare</string>
+    <string name="profile_template_no_revtag">Fără Revtag, propoziția cu {link} nu apare în mesaj.</string>
+
+    <string name="profile_friends_title">Prieteni</string>
+    <string name="profile_friends_empty_title">Nu ai salvat încă niciun prieten</string>
+    <string name="profile_friends_empty_body">Apasă „Salvează ca prieten” la o persoană când împarți o notă sau adaugă pe cineva aici. Prietenii salvați apar data viitoare ca sugestii rapide.</string>
+    <plurals name="profile_friend_on_checks">
+        <item quantity="one">Apare în %d notă</item>
+        <item quantity="few">Apare în %d note</item>
+        <item quantity="other">Apare în %d de note</item>
+    </plurals>
+    <string name="profile_friend_owes">Datorează %1$s</string>
+    <string name="profile_friend_settled_up">A achitat tot</string>
+    <string name="profile_cd_rename_friend">Schimbă numele pentru %1$s</string>
+    <string name="profile_cd_delete_friend">Șterge %1$s din lista de prieteni</string>
+    <string name="profile_rename_friend_title">Schimbă numele prietenului</string>
+    <string name="profile_delete_friend_title">Ștergi %1$s din lista de prieteni?</string>
+    <string name="profile_delete_friend_body">Notele vechi păstrează numele.</string>
+    <string name="profile_label_phone_optional">Telefon (opțional)</string>
+
+    <string name="profile_friend_title_fallback">Prieten</string>
+    <string name="profile_friend_checks_empty_title">Încă nu ai nicio notă cu %1$s</string>
+    <string name="profile_friend_checks_empty_body">Când împarți o notă, alege numele %1$s din lista de prieteni, iar nota va apărea aici.</string>
+    <string name="profile_friend_eyebrow_settled_up">TOTUL E ACHITAT</string>
+    <string name="profile_friend_eyebrow_still_owes">ÎȚI MAI DATOREAZĂ</string>
+    <string name="profile_friend_paid_back_all">%1$s ți-a dat banii înapoi pentru toate notele.</string>
+    <string name="profile_status_owes">Datorează</string>
+    <!-- Sample data for the message preview -->
+    <string name="profile_preview_mate">Ana</string>
+    <string name="profile_preview_merchant">Trattoria Roma</string>
+    <string name="profile_preview_item_1">Pizza</string>
+    <string name="profile_preview_item_2">½ Vin</string>
+</resources>

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
+import com.checkmate.R
 import com.checkmate.data.repository.ContactRepository
 import com.checkmate.domain.RevolutLinkBuilder
 import com.checkmate.domain.model.Money
@@ -120,7 +122,7 @@ fun WarningCard(messages: List<String>, modifier: Modifier = Modifier) {
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.Warning, contentDescription = "Check this", tint = MaterialTheme.colorScheme.error)
+            Icon(Icons.Filled.Warning, contentDescription = stringResource(R.string.components_cd_warning), tint = MaterialTheme.colorScheme.error)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 messages.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
@@ -141,7 +143,7 @@ fun InfoCard(messages: List<String>, modifier: Modifier = Modifier) {
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Outlined.Info, contentDescription = "Note", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.components_cd_info), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 messages.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
@@ -190,7 +192,7 @@ fun CurrencyPicker(selected: String, onSelect: (String) -> Unit, modifier: Modif
             value = selected,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Currency") },
+            label = { Text(stringResource(R.string.components_label_currency)) },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),

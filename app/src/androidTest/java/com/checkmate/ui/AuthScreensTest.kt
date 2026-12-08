@@ -1,5 +1,6 @@
 package com.checkmate.ui
 
+import com.checkmate.text.AndroidStringResolver
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -33,6 +34,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AuthScreensTest {
     @get:Rule val compose = createComposeRule()
+    private val strings = AndroidStringResolver(ApplicationProvider.getApplicationContext())
 
     private lateinit var db: CheckMateDatabase
     private val session = InMemorySession()
@@ -63,7 +65,7 @@ class AuthScreensTest {
 
     @Test
     fun registerWithAValidFormSignsIn() {
-        compose.setContent { CheckMateTheme { RegisterScreen(RegisterViewModel(auth), onBack = {}) } }
+        compose.setContent { CheckMateTheme { RegisterScreen(RegisterViewModel(auth, strings), onBack = {}) } }
         fillRegister()
         button("Create account").performClick()
         compose.waitUntil(20_000) { session.userId.value != null }
@@ -75,7 +77,7 @@ class AuthScreensTest {
             auth.register(AccountForm("Raul", "Simon", "bianca.s", "raul@uni.ro", "parola123", ""))
             auth.signOut()
         }
-        compose.setContent { CheckMateTheme { RegisterScreen(RegisterViewModel(auth), onBack = {}) } }
+        compose.setContent { CheckMateTheme { RegisterScreen(RegisterViewModel(auth, strings), onBack = {}) } }
         fillRegister()
         button("Create account").performClick()
         waitForText("That username is taken")
@@ -84,7 +86,7 @@ class AuthScreensTest {
 
     @Test
     fun errorsAppearOnlyAfterLeavingTheField() {
-        compose.setContent { CheckMateTheme { RegisterScreen(RegisterViewModel(auth), onBack = {}) } }
+        compose.setContent { CheckMateTheme { RegisterScreen(RegisterViewModel(auth, strings), onBack = {}) } }
         field("Username").performClick()
         field("Username").performTextInput("ab")
         compose.onNodeWithText("3–20 letters, numbers, . or _").assertDoesNotExist()
@@ -98,7 +100,7 @@ class AuthScreensTest {
             auth.register(AccountForm("Bianca", "Sava", "bianca.s", "b@uni.ro", "secret123", ""))
             auth.signOut()
         }
-        compose.setContent { CheckMateTheme { LoginScreen(LoginViewModel(auth, Clock.System), onCreateAccount = {}) } }
+        compose.setContent { CheckMateTheme { LoginScreen(LoginViewModel(auth, Clock.System, strings), onCreateAccount = {}) } }
         field("Username or email").performTextInput("b@uni.ro")
         field("Password").performTextInput("secret123")
         button("Sign in").performClick()
@@ -111,11 +113,11 @@ class AuthScreensTest {
             auth.register(AccountForm("Bianca", "Sava", "bianca.s", "b@uni.ro", "secret123", ""))
             auth.signOut()
         }
-        compose.setContent { CheckMateTheme { LoginScreen(LoginViewModel(auth, Clock.System), onCreateAccount = {}) } }
+        compose.setContent { CheckMateTheme { LoginScreen(LoginViewModel(auth, Clock.System, strings), onCreateAccount = {}) } }
         field("Username or email").performTextInput("bianca.s")
         field("Password").performTextInput("wrong1234")
         button("Sign in").performClick()
-        waitForText(LoginViewModel.WRONG_CREDENTIALS)
+        waitForText(strings.get(LoginViewModel.WRONG_CREDENTIALS))
         assertNull(session.userId.value)
     }
 

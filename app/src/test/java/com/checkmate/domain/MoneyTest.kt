@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.math.BigDecimal
+import java.util.Locale
 
 class MoneyTest {
 
@@ -25,10 +26,41 @@ class MoneyTest {
 
     @Test
     fun formatAlwaysUsesTwoDecimals() {
+        // Unit tests run with the default locale pinned to en-US (app/build.gradle.kts).
         assertEquals("10.00", Money.format(1000))
         assertEquals("0.07", Money.format(7))
         assertEquals("44.00 RON", Money.format(4400, "RON"))
         assertEquals("-3.50", Money.format(-350))
+    }
+
+    // ---- L10N-1: locale formatting ------------------------------------------------
+
+    private val romanian = Locale.forLanguageTag("ro-RO")
+
+    @Test
+    fun romanianUsesADecimalCommaAndLei() {
+        assertEquals("53,35", Money.format(5335, romanian))
+        assertEquals("53,35 lei", Money.format(5335, "RON", romanian))
+        assertEquals("12,00 EUR", Money.format(1200, "EUR", romanian))
+        assertEquals("1234,50 lei", Money.format(123_450, "RON", romanian)) // no grouping
+        assertEquals("-3,50", Money.format(-350, romanian))
+    }
+
+    @Test
+    fun englishKeepsTheIsoCode() {
+        assertEquals("53.35 RON", Money.format(5335, "RON", Locale.ENGLISH))
+        assertEquals("53.35 RON", Money.format(5335, "RON", Locale.UK))
+        assertEquals("12.00 EUR", Money.format(1200, "EUR", Locale.US))
+    }
+
+    @Test
+    fun formattedAmountsParseBackInBothLocales() {
+        // MoneyField shows Money.format(minor) and parses the text back.
+        listOf(0L, 7L, 999L, 1000L, 5335L, 123_450L, 99_999_999L).forEach { minor ->
+            listOf(Locale.US, romanian).forEach { locale ->
+                assertEquals("$minor in $locale", minor, Money.parseToMinor(Money.format(minor, locale)))
+            }
+        }
     }
 
     @Test

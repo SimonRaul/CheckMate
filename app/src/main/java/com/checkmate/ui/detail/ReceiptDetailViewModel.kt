@@ -13,6 +13,9 @@ import com.checkmate.data.repository.PendingReceiptDeletes
 import com.checkmate.data.repository.ReceiptRepository
 import com.checkmate.data.repository.SettingsRepository
 import com.checkmate.domain.PaymentMessageBuilder
+import com.checkmate.text.StringResolver
+import com.checkmate.text.messageTemplate
+import com.checkmate.text.paymentMessageStrings
 import com.checkmate.ui.navigation.ReceiptRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.checkmate.data.repository.AuthRepository
@@ -45,6 +48,7 @@ class ReceiptDetailViewModel @Inject constructor(
     authRepository: AuthRepository,
     private val contacts: ContactRepository,
     private val pendingDeletes: PendingReceiptDeletes,
+    private val strings: StringResolver,
 ) : ViewModel() {
 
     /** FRND-2 snackbar: [created] false means linked to an existing friend (nothing to undo). */
@@ -108,7 +112,7 @@ class ReceiptDetailViewModel @Inject constructor(
         val draft = state.receipt?.toDraft() ?: return null
         val draftMate = draft.mates.firstOrNull { it.key == mate.id.toString() } ?: return null
         val request = PaymentMessageBuilder.requestFor(draft, draftMate, mate.toShare(), state.revtag) ?: return null
-        return PaymentMessageBuilder.build(state.settings.messageTemplate, request)
+        return PaymentMessageBuilder.build(strings.messageTemplate(state.settings), request, strings.paymentMessageStrings())
     }
 
     companion object {

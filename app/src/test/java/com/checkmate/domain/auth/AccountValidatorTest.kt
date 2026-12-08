@@ -1,5 +1,7 @@
 package com.checkmate.domain.auth
 
+import com.checkmate.R
+import com.checkmate.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -20,8 +22,9 @@ class AccountValidatorTest {
         listOf("Ștefan", "Ana-Maria", "O'Brien", "Ioana Țăranu", "Î").forEach {
             assertNull(it, AccountValidator.firstNameError(it))
         }
-        assertEquals("Enter your first name", AccountValidator.firstNameError("  "))
-        assertEquals("Enter your last name", AccountValidator.lastNameError(""))
+        assertEquals(UiText.Res(R.string.validation_first_name_empty), AccountValidator.firstNameError("  "))
+        assertEquals(UiText.Res(R.string.validation_last_name_empty), AccountValidator.lastNameError(""))
+        assertEquals(UiText.Res(R.string.validation_name_invalid), AccountValidator.firstNameError("Bianca1"))
         assertNotNull(AccountValidator.firstNameError("Bianca1"))
         assertNotNull(AccountValidator.firstNameError("a".repeat(41)))
     }
@@ -31,7 +34,7 @@ class AccountValidatorTest {
         assertNull(AccountValidator.usernameError("bianca.s"))
         assertNull(AccountValidator.usernameError("Bianca_S")) // lower-cased before checking
         assertNull(AccountValidator.usernameError("@bia")) // leading @ ignored
-        assertNotNull(AccountValidator.usernameError("bi"))
+        assertEquals(UiText.Res(R.string.validation_username_invalid), AccountValidator.usernameError("bi"))
         assertNotNull(AccountValidator.usernameError("a".repeat(21)))
         assertNotNull(AccountValidator.usernameError("bianca sava"))
         assertEquals("bianca_s", AccountValidator.normalizeUsername("  @Bianca_S "))
@@ -41,12 +44,15 @@ class AccountValidatorTest {
     fun emailRules() {
         assertNull(AccountValidator.emailError("b@uni.ro"))
         assertNull(AccountValidator.emailError(" first.last+tag@mail.example.com "))
-        listOf("", "b@", "@uni.ro", "b uni.ro", "b@uni").forEach { assertNotNull(it, AccountValidator.emailError(it)) }
+        listOf("", "b@", "@uni.ro", "b uni.ro", "b@uni").forEach {
+            assertEquals(it, UiText.Res(R.string.validation_email_invalid), AccountValidator.emailError(it))
+        }
     }
 
     @Test
     fun passwordNeedsEightCharsALetterAndADigit() {
         assertNull(AccountValidator.passwordError("secret12"))
+        assertEquals(UiText.Res(R.string.validation_password_rule), AccountValidator.PASSWORD_RULE)
         assertEquals(AccountValidator.PASSWORD_RULE, AccountValidator.passwordError("secret1"))
         assertEquals(AccountValidator.PASSWORD_RULE, AccountValidator.passwordError("secretsecret"))
         assertEquals(AccountValidator.PASSWORD_RULE, AccountValidator.passwordError("12345678"))
@@ -57,7 +63,7 @@ class AccountValidatorTest {
         assertNull(AccountValidator.revtagError(""))
         assertNull(AccountValidator.revtagError("   "))
         assertNull(AccountValidator.revtagError("@raulal96w4"))
-        assertNotNull(AccountValidator.revtagError("ab"))
+        assertEquals(UiText.Res(R.string.revtag_error_too_short), AccountValidator.revtagError("ab"))
     }
 
     @Test

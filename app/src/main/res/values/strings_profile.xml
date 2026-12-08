@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L10N-1: Profile, Friends, Login/Register and shared components. Conventions: strings_common.xml. -->
+<resources>
+    <!-- Login and Register (AuthScreens.kt) -->
+    <string name="auth_tagline">Split the bill.\nGet paid back.</string>
+    <string name="auth_label_username_or_email">Username or email</string>
+    <!-- %1$d: seconds until the next sign-in attempt is allowed -->
+    <string name="auth_try_again_in_seconds">Try again in %1$d s</string>
+    <string name="auth_action_sign_in">Sign in</string>
+    <string name="auth_action_new_here">New here? Create an account</string>
+    <string name="auth_cd_back_to_sign_in">Back to sign in</string>
+    <string name="auth_action_have_account">Already have an account? Sign in</string>
+    <string name="auth_stored_on_phone">Your account is stored only on this phone.</string>
+
+    <!-- Shared components (ui/components) -->
+    <string name="components_cd_warning">Check this</string>
+    <string name="components_cd_info">Note</string>
+    <string name="components_label_currency">Currency</string>
+    <string name="components_cd_show_password">Show password</string>
+    <string name="components_cd_hide_password">Hide password</string>
+    <string name="components_revtag_helper">Lets mates pay you with one tap on Revolut</string>
+    <!-- Screen-reader text of a receipt line. %1$s: label, %2$s: amount -->
+    <string name="components_leader_row_description">%1$s, %2$s</string>
+
+    <!-- Profile -->
+    <string name="profile_section_account">Account</string>
+    <string name="profile_section_payments">Payments</string>
+    <string name="profile_revtag_not_set">Not set. Add it to include Revolut links</string>
+    <string name="profile_currency_hint">Used for new checks.</string>
+    <string name="profile_section_splitting">Splitting</string>
+    <string name="profile_default_tip">Default tip</string>
+    <!-- Tip preset button. %1$d: percent -->
+    <string name="profile_tip_percent">%1$d%%</string>
+    <string name="profile_section_more">More</string>
+    <string name="profile_payment_message_subtitle">What your mates receive</string>
+    <!-- %1$d: number of saved friends -->
+    <string name="profile_friends_with_count">Friends (%1$d)</string>
+    <string name="profile_friends_subtitle">People you split with often</string>
+    <string name="profile_sign_out_title">Sign out of CheckMate?</string>
+    <string name="profile_sign_out_body">Your checks stay on this phone. Sign in again to see them.</string>
+    <string name="profile_delete_account_title">Delete your account?</string>
+    <string name="profile_delete_account_body">Your checks and friends on this phone will be deleted. This can\'t be undone.</string>
+
+    <!-- Change password -->
+    <string name="profile_label_new_password">New password</string>
+
+    <!-- Payment message template -->
+    <string name="profile_label_template">Template</string>
+    <!-- Keep the placeholders in English: {name} {merchant} {date} {amount} {currency} {items} {link} -->
+    <string name="profile_template_placeholders">Placeholders: {name} {merchant} {date} {amount} {currency} {items} {link}</string>
+    <string name="profile_action_reset_template">Reset to default</string>
+    <string name="profile_preview">Preview</string>
+    <string name="profile_template_no_revtag">Without a Revtag, the sentence with {link} is left out.</string>
+
+    <!-- Friends -->
+    <string name="profile_friends_title">Friends</string>
+    <string name="profile_friends_empty_title">No friends saved yet</string>
+    <string name="profile_friends_empty_body">Tap “Save as friend” on a mate when you split a bill, or add someone here. Saved friends show up as quick picks next time.</string>
+    <plurals name="profile_friend_on_checks">
+        <item quantity="one">On %d check</item>
+        <item quantity="other">On %d checks</item>
+    </plurals>
+    <!-- %1$s: amounts owed, e.g. "44.00 RON · 10.00 EUR" -->
+    <string name="profile_friend_owes">Owes %1$s</string>
+    <string name="profile_friend_settled_up">Settled up</string>
+    <string name="profile_cd_rename_friend">Rename %1$s</string>
+    <string name="profile_cd_delete_friend">Delete %1$s</string>
+    <string name="profile_rename_friend_title">Rename friend</string>
+    <string name="profile_delete_friend_title">Delete %1$s?</string>
+    <string name="profile_delete_friend_body">Old checks keep the name.</string>
+    <string name="profile_label_phone_optional">Phone (optional)</string>
+
+    <!-- One friend's checks. %1$s: the friend's name -->
+    <string name="profile_friend_title_fallback">Friend</string>
+    <string name="profile_friend_checks_empty_title">No checks with %1$s yet</string>
+    <string name="profile_friend_checks_empty_body">Pick %1$s from your friends when you split a bill and the check shows up here.</string>
+    <string name="profile_friend_eyebrow_settled_up">SETTLED UP</string>
+    <string name="profile_friend_eyebrow_still_owes">STILL OWES YOU</string>
+    <string name="profile_friend_paid_back_all">%1$s has paid you back for every check.</string>
+    <string name="profile_status_owes">Owes</string>
+    <!-- Sample data for the message preview -->
+    <string name="profile_preview_mate">Ana</string>
+    <string name="profile_preview_merchant">Trattoria Roma</string>
+    <string name="profile_preview_item_1">Pizza</string>
+    <string name="profile_preview_item_2">½ Wine</string>
+</resources>

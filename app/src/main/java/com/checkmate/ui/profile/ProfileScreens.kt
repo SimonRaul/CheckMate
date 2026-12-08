@@ -57,12 +57,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.checkmate.R
 import com.checkmate.util.Dates
 import com.checkmate.ui.components.PillTone
 import com.checkmate.ui.components.StatusPill
@@ -102,7 +105,7 @@ private fun ProfileScaffold(
                 title = { Text(title) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
                 },
                 actions = { actions() },
             )
@@ -142,7 +145,7 @@ fun ProfileScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     val user = state.user
 
-    ProfileScaffold(title = "Profile", onBack = onBack) { padding ->
+    ProfileScaffold(title = stringResource(R.string.label_profile), onBack = onBack) { padding ->
         if (user == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@ProfileScaffold
@@ -155,7 +158,7 @@ fun ProfileScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GuestCheck(eyebrow = "Account") {
+            GuestCheck(eyebrow = stringResource(R.string.profile_section_account)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     MateAvatar(user.fullName, size = 56.dp, modifier = Modifier.clearAndSetSemantics { })
                     Spacer(Modifier.width(16.dp))
@@ -167,52 +170,60 @@ fun ProfileScreen(
                 }
                 OutlinedButton(onClick = onEditProfile, modifier = Modifier.padding(top = 12.dp)) {
                     Icon(Icons.Filled.Edit, contentDescription = null)
-                    Text("Edit profile", modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.action_edit_profile), modifier = Modifier.padding(start = 8.dp))
                 }
             }
 
-            SectionTitle("Payments")
+            SectionTitle(stringResource(R.string.profile_section_payments))
             Card {
                 NavRow(
-                    title = "Revtag (optional)",
-                    subtitle = user.revtag?.let { "@$it" } ?: "Not set. Add it to include Revolut links",
+                    title = stringResource(R.string.label_revtag_optional),
+                    subtitle = user.revtag?.let { "@$it" } ?: stringResource(R.string.profile_revtag_not_set),
                     onClick = onEditProfile,
                 )
             }
             CurrencyPicker(state.settings.currency, viewModel::setCurrency, Modifier.fillMaxWidth())
             Text(
-                "Used for new checks.",
+                stringResource(R.string.profile_currency_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.inkMuted,
                 modifier = Modifier.padding(start = 4.dp),
             )
 
-            SectionTitle("Splitting")
-            Text("Default tip", style = MaterialTheme.typography.bodyMedium)
+            SectionTitle(stringResource(R.string.profile_section_splitting))
+            Text(stringResource(R.string.profile_default_tip), style = MaterialTheme.typography.bodyMedium)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 TipPresets.PERCENTS.forEachIndexed { index, pct ->
                     SegmentedButton(
                         selected = state.settings.defaultTipPercent == pct,
                         onClick = { viewModel.setDefaultTip(pct) },
                         shape = SegmentedButtonDefaults.itemShape(index, TipPresets.PERCENTS.size),
-                        label = { Text("${pct.toInt()}%") },
+                        label = { Text(stringResource(R.string.profile_tip_percent, pct.toInt())) },
                     )
                 }
             }
 
-            SectionTitle("More")
+            SectionTitle(stringResource(R.string.profile_section_more))
             Card {
-                NavRow("Payment message", "What your mates receive", onEditMessage)
+                NavRow(
+                    stringResource(R.string.label_payment_message),
+                    stringResource(R.string.profile_payment_message_subtitle),
+                    onEditMessage,
+                )
                 HorizontalDivider()
-                NavRow("Friends (${state.friendCount})", "People you split with often", onFriends)
+                NavRow(
+                    stringResource(R.string.profile_friends_with_count, state.friendCount),
+                    stringResource(R.string.profile_friends_subtitle),
+                    onFriends,
+                )
                 HorizontalDivider()
-                NavRow("Change password", null, onChangePassword)
+                NavRow(stringResource(R.string.action_change_password), null, onChangePassword)
             }
 
             Spacer(Modifier.padding(4.dp))
-            TextButton(onClick = { confirmSignOut = true }) { Text("Sign out") }
+            TextButton(onClick = { confirmSignOut = true }) { Text(stringResource(R.string.action_sign_out)) }
             TextButton(onClick = { confirmDelete = true }) {
-                Text("Delete account", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.action_delete_account), color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.padding(8.dp))
         }
@@ -221,10 +232,10 @@ fun ProfileScreen(
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out of CheckMate?") },
-            text = { Text("Your checks stay on this phone. Sign in again to see them.") },
-            confirmButton = { TextButton(onClick = { confirmSignOut = false; viewModel.signOut() }) { Text("Sign out") } },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.profile_sign_out_title)) },
+            text = { Text(stringResource(R.string.profile_sign_out_body)) },
+            confirmButton = { TextButton(onClick = { confirmSignOut = false; viewModel.signOut() }) { Text(stringResource(R.string.action_sign_out)) } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     if (confirmDelete) {
@@ -242,14 +253,14 @@ private fun DeleteAccountDialog(error: String?, onConfirm: (String) -> Unit, onD
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete your account?") },
+        title = { Text(stringResource(R.string.profile_delete_account_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Your checks and friends on this phone will be deleted. This can't be undone.")
+                Text(stringResource(R.string.profile_delete_account_body))
                 PasswordField(
                     value = password,
                     onValueChange = { password = it },
-                    label = "Current password",
+                    label = stringResource(R.string.label_current_password),
                     error = error,
                     forceShowError = true,
                     imeAction = ImeAction.Done,
@@ -258,10 +269,10 @@ private fun DeleteAccountDialog(error: String?, onConfirm: (String) -> Unit, onD
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(password) }, enabled = password.isNotEmpty()) {
-                Text("Delete account", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.action_delete_account), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -275,9 +286,9 @@ fun EditProfileScreen(viewModel: EditProfileViewModel, onBack: () -> Unit) {
     fun now(f: AccountField) = f in state.serverErrors
 
     ProfileScaffold(
-        title = "Edit profile",
+        title = stringResource(R.string.action_edit_profile),
         onBack = onBack,
-        actions = { TextButton(onClick = viewModel::save, enabled = state.canSave) { Text("Save") } },
+        actions = { TextButton(onClick = viewModel::save, enabled = state.canSave) { Text(stringResource(R.string.action_save)) } },
     ) { padding ->
         if (!state.loaded) return@ProfileScaffold
         Column(
@@ -291,22 +302,22 @@ fun EditProfileScreen(viewModel: EditProfileViewModel, onBack: () -> Unit) {
         ) {
             val full = Modifier.fillMaxWidth()
             ValidatedTextField(
-                state.form.firstName, { viewModel.update(AccountField.FIRST_NAME, it) }, "First name",
+                state.form.firstName, { viewModel.update(AccountField.FIRST_NAME, it) }, stringResource(R.string.label_first_name),
                 errors[AccountField.FIRST_NAME], full, contentType = ContentType.PersonFirstName,
                 capitalization = KeyboardCapitalization.Words,
             )
             ValidatedTextField(
-                state.form.lastName, { viewModel.update(AccountField.LAST_NAME, it) }, "Last name",
+                state.form.lastName, { viewModel.update(AccountField.LAST_NAME, it) }, stringResource(R.string.label_last_name),
                 errors[AccountField.LAST_NAME], full, contentType = ContentType.PersonLastName,
                 capitalization = KeyboardCapitalization.Words,
             )
             ValidatedTextField(
-                state.form.username, { viewModel.update(AccountField.USERNAME, it) }, "Username",
+                state.form.username, { viewModel.update(AccountField.USERNAME, it) }, stringResource(R.string.label_username),
                 errors[AccountField.USERNAME], full, forceShowError = now(AccountField.USERNAME),
                 contentType = ContentType.NewUsername,
             )
             ValidatedTextField(
-                state.form.email, { viewModel.update(AccountField.EMAIL, it) }, "Email",
+                state.form.email, { viewModel.update(AccountField.EMAIL, it) }, stringResource(R.string.label_email),
                 errors[AccountField.EMAIL], full, forceShowError = now(AccountField.EMAIL),
                 contentType = ContentType.EmailAddress, keyboardType = KeyboardType.Email,
             )
@@ -321,23 +332,23 @@ fun EditProfileScreen(viewModel: EditProfileViewModel, onBack: () -> Unit) {
 fun ChangePasswordScreen(viewModel: ChangePasswordViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.saved) { if (state.saved) onBack() }
-    ProfileScaffold(title = "Change password", onBack = onBack) { padding ->
+    ProfileScaffold(title = stringResource(R.string.action_change_password), onBack = onBack) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PasswordField(
-                state.current, viewModel::setCurrent, "Current password", state.currentError, Modifier.fillMaxWidth(),
+                state.current, viewModel::setCurrent, stringResource(R.string.label_current_password), state.currentError, Modifier.fillMaxWidth(),
                 forceShowError = true,
             )
             PasswordField(
-                state.new, viewModel::setNew, "New password", state.newError, Modifier.fillMaxWidth(),
-                helper = "At least 8 characters, with a letter and a number",
+                state.new, viewModel::setNew, stringResource(R.string.profile_label_new_password), state.newError, Modifier.fillMaxWidth(),
+                helper = stringResource(R.string.validation_password_rule),
                 contentType = ContentType.NewPassword,
                 imeAction = ImeAction.Done,
             )
             Button(onClick = viewModel::save, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
-                Text("Change password")
+                Text(stringResource(R.string.action_change_password))
             }
         }
     }
@@ -351,9 +362,9 @@ fun MessageTemplateScreen(viewModel: MessageTemplateViewModel, onBack: () -> Uni
     val colors = CheckMateTheme.colors
     LaunchedEffect(state.saved) { if (state.saved) onBack() }
     ProfileScaffold(
-        title = "Payment message",
+        title = stringResource(R.string.label_payment_message),
         onBack = onBack,
-        actions = { TextButton(onClick = viewModel::save, enabled = state.loaded) { Text("Save") } },
+        actions = { TextButton(onClick = viewModel::save, enabled = state.loaded) { Text(stringResource(R.string.action_save)) } },
     ) { padding ->
         if (!state.loaded) return@ProfileScaffold
         Column(
@@ -363,18 +374,18 @@ fun MessageTemplateScreen(viewModel: MessageTemplateViewModel, onBack: () -> Uni
             OutlinedTextField(
                 value = state.template,
                 onValueChange = viewModel::edit,
-                label = { Text("Template") },
-                supportingText = { Text("Placeholders: {name} {merchant} {date} {amount} {currency} {items} {link}") },
+                label = { Text(stringResource(R.string.profile_label_template)) },
+                supportingText = { Text(stringResource(R.string.profile_template_placeholders)) },
                 minLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(onClick = viewModel::reset) { Text("Reset to default") }
-            GuestCheck(eyebrow = "Preview") {
-                Text(preview(state), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.profile_action_reset_template)) }
+            GuestCheck(eyebrow = stringResource(R.string.profile_preview)) {
+                Text(preview(state, previewSample()), style = MaterialTheme.typography.bodyMedium)
             }
             if (!RevolutLinkBuilder.isValidRevtag(state.revtag)) {
                 Text(
-                    "Without a Revtag, the sentence with {link} is left out.",
+                    stringResource(R.string.profile_template_no_revtag),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                 )
@@ -383,17 +394,28 @@ fun MessageTemplateScreen(viewModel: MessageTemplateViewModel, onBack: () -> Uni
     }
 }
 
-private fun preview(state: MessageTemplateUiState): String = PaymentMessageBuilder.build(
+/** Sample shown in the template preview, in the phone's language. */
+private data class PreviewSample(val mate: String, val merchant: String, val items: List<String>)
+
+@Composable
+private fun previewSample() = PreviewSample(
+    mate = stringResource(R.string.profile_preview_mate),
+    merchant = stringResource(R.string.profile_preview_merchant),
+    items = listOf(stringResource(R.string.profile_preview_item_1), stringResource(R.string.profile_preview_item_2)),
+)
+
+private fun preview(state: MessageTemplateUiState, sample: PreviewSample): String = PaymentMessageBuilder.build(
     state.template,
     PaymentRequest(
-        mateName = "Ana",
-        merchant = "Trattoria Roma",
+        mateName = sample.mate,
+        merchant = sample.merchant,
         dateMillis = System.currentTimeMillis(),
         amountMinor = 4400,
         currency = state.currency,
-        itemLabels = listOf("Pizza", "½ Wine"),
+        itemLabels = sample.items,
         link = RevolutLinkBuilder.buildOrNull(state.revtag, state.currency, 4400L),
     ),
+    state.messageStrings,
 )
 
 // ================================================================= Friends (FRND-3)
@@ -414,14 +436,14 @@ fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit, onOpenFriend:
     }
 
     ProfileScaffold(
-        title = "Friends",
+        title = stringResource(R.string.profile_friends_title),
         onBack = onBack,
         snackbar = snackbar,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { adding = true },
                 icon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
-                text = { Text("Add friend") },
+                text = { Text(stringResource(R.string.action_add_friend)) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             )
@@ -435,9 +457,8 @@ fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit, onOpenFriend:
             list.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.Filled.Groups,
-                    title = "No friends saved yet",
-                    body = "Tap “Save as friend” on a mate when you split a bill, or add someone here. " +
-                        "Saved friends show up as quick picks next time.",
+                    title = stringResource(R.string.profile_friends_empty_title),
+                    body = stringResource(R.string.profile_friends_empty_body),
                 )
             }
             else -> LazyColumn(
@@ -454,17 +475,20 @@ fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit, onOpenFriend:
                             supportingContent = {
                                 Column {
                                     Text(
-                                        if (friend.checkCount == 1) "On 1 check" else "On ${friend.checkCount} checks",
+                                        pluralStringResource(R.plurals.profile_friend_on_checks, friend.checkCount, friend.checkCount),
                                         color = colors.inkMuted,
                                     )
                                     if (owed.isNotEmpty()) {
                                         Text(
-                                            "Owes " + owed.joinToString(" · ") { Money.format(it.amountMinor, it.currency) },
+                                            stringResource(
+                                                R.string.profile_friend_owes,
+                                                owed.joinToString(" · ") { Money.format(it.amountMinor, it.currency) },
+                                            ),
                                             style = MoneyType.line,
                                             color = colors.owed,
                                         )
                                     } else if (friend.checkCount > 0) {
-                                        Text("Settled up", color = colors.inkMuted, style = MaterialTheme.typography.bodySmall)
+                                        Text(stringResource(R.string.profile_friend_settled_up), color = colors.inkMuted, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             },
@@ -474,10 +498,10 @@ fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit, onOpenFriend:
                             trailingContent = {
                                 Row {
                                     IconButton(onClick = { editing = friend }) {
-                                        Icon(Icons.Filled.Edit, contentDescription = "Rename ${friend.contact.name}")
+                                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.profile_cd_rename_friend, friend.contact.name))
                                     }
                                     IconButton(onClick = { deleting = friend }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Delete ${friend.contact.name}")
+                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.profile_cd_delete_friend, friend.contact.name))
                                     }
                                 }
                             },
@@ -490,24 +514,25 @@ fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit, onOpenFriend:
     }
 
     if (adding) {
-        FriendDialog(title = "Add friend", initialName = "", initialPhone = "", confirm = "Add",
+        FriendDialog(title = stringResource(R.string.action_add_friend), initialName = "", initialPhone = "",
+            confirm = stringResource(R.string.action_add),
             onConfirm = { n, p -> viewModel.add(n, p); adding = false }, onDismiss = { adding = false })
     }
     editing?.let { f ->
-        FriendDialog(title = "Rename friend", initialName = f.contact.name, initialPhone = f.contact.phone.orEmpty(),
-            confirm = "Save", onConfirm = { n, p -> viewModel.rename(f, n, p); editing = null }, onDismiss = { editing = null })
+        FriendDialog(title = stringResource(R.string.profile_rename_friend_title), initialName = f.contact.name, initialPhone = f.contact.phone.orEmpty(),
+            confirm = stringResource(R.string.action_save), onConfirm = { n, p -> viewModel.rename(f, n, p); editing = null }, onDismiss = { editing = null })
     }
     deleting?.let { f ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete ${f.contact.name}?") },
-            text = { Text("Old checks keep the name.") },
+            title = { Text(stringResource(R.string.profile_delete_friend_title, f.contact.name)) },
+            text = { Text(stringResource(R.string.profile_delete_friend_body)) },
             confirmButton = {
                 TextButton(onClick = { viewModel.delete(f); deleting = null }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -528,15 +553,15 @@ private fun FriendDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ValidatedTextField(name, { name = it }, "Name", null, capitalization = KeyboardCapitalization.Words)
+                ValidatedTextField(name, { name = it }, stringResource(R.string.label_name), null, capitalization = KeyboardCapitalization.Words)
                 ValidatedTextField(
-                    phone, { phone = it }, "Phone (optional)", null,
+                    phone, { phone = it }, stringResource(R.string.profile_label_phone_optional), null,
                     keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done,
                 )
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(name, phone) }, enabled = name.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -546,7 +571,8 @@ fun FriendChecksScreen(viewModel: FriendChecksViewModel, onBack: () -> Unit, onO
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CheckMateTheme.colors
     val name = state.friend?.name.orEmpty()
-    ProfileScaffold(title = name.ifEmpty { "Friend" }, onBack = onBack) { padding ->
+    val fallbackTitle = stringResource(R.string.profile_friend_title_fallback)
+    ProfileScaffold(title = name.ifEmpty { fallbackTitle }, onBack = onBack) { padding ->
         when {
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -554,8 +580,8 @@ fun FriendChecksScreen(viewModel: FriendChecksViewModel, onBack: () -> Unit, onO
             state.checks.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.Filled.Groups,
-                    title = "No checks with $name yet",
-                    body = "Pick $name from your friends when you split a bill and the check shows up here.",
+                    title = stringResource(R.string.profile_friend_checks_empty_title, name),
+                    body = stringResource(R.string.profile_friend_checks_empty_body, name),
                 )
             }
             else -> LazyColumn(
@@ -566,12 +592,15 @@ fun FriendChecksScreen(viewModel: FriendChecksViewModel, onBack: () -> Unit, onO
                 item(key = "balance") {
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                         Text(
-                            if (state.owed.isEmpty()) "SETTLED UP" else "STILL OWES YOU",
+                            stringResource(
+                                if (state.owed.isEmpty()) R.string.profile_friend_eyebrow_settled_up
+                                else R.string.profile_friend_eyebrow_still_owes,
+                            ),
                             style = MoneyType.eyebrow,
                             color = colors.inkMuted,
                         )
                         if (state.owed.isEmpty()) {
-                            Text("$name has paid you back for every check.", style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.profile_friend_paid_back_all, name), style = MaterialTheme.typography.bodyLarge)
                         } else {
                             state.owed.forEach { (currency, amount) ->
                                 Text(Money.format(amount, currency), style = MoneyType.hero, color = colors.owed)
@@ -588,7 +617,7 @@ fun FriendChecksScreen(viewModel: FriendChecksViewModel, onBack: () -> Unit, onO
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(Money.format(check.amountOwedMinor, check.currency), style = MoneyType.body)
                                     StatusPill(
-                                        if (check.isPaid) "Paid" else "Owes",
+                                        stringResource(if (check.isPaid) R.string.label_paid else R.string.profile_status_owes),
                                         if (check.isPaid) PillTone.Settled else PillTone.Neutral,
                                     )
                                 }

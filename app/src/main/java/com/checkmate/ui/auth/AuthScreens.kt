@@ -34,8 +34,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.checkmate.R
 import com.checkmate.domain.auth.AccountField
 import com.checkmate.ui.components.GuestCheck
 import com.checkmate.ui.components.PasswordField
@@ -59,14 +61,14 @@ fun LoginScreen(viewModel: LoginViewModel, onCreateAccount: () -> Unit) {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
-            GuestCheck(eyebrow = "CheckMate") {
-                Text("Split the bill.\nGet paid back.", style = MaterialTheme.typography.headlineMedium)
+            GuestCheck(eyebrow = stringResource(R.string.app_name)) {
+                Text(stringResource(R.string.auth_tagline), style = MaterialTheme.typography.headlineMedium)
             }
             Spacer(Modifier.height(8.dp))
             ValidatedTextField(
                 value = state.identifier,
                 onValueChange = viewModel::setIdentifier,
-                label = "Username or email",
+                label = stringResource(R.string.auth_label_username_or_email),
                 error = null,
                 contentType = ContentType.Username,
                 keyboardType = KeyboardType.Email,
@@ -75,7 +77,7 @@ fun LoginScreen(viewModel: LoginViewModel, onCreateAccount: () -> Unit) {
             PasswordField(
                 value = state.password,
                 onValueChange = viewModel::setPassword,
-                label = "Password",
+                label = stringResource(R.string.label_password),
                 error = null,
                 imeAction = ImeAction.Done,
                 modifier = Modifier.fillMaxWidth(),
@@ -91,12 +93,12 @@ fun LoginScreen(viewModel: LoginViewModel, onCreateAccount: () -> Unit) {
             Button(onClick = viewModel::signIn, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth()) {
                 when {
                     state.submitting -> CircularProgressIndicator(Modifier.padding(2.dp).height(18.dp), strokeWidth = 2.dp)
-                    state.lockSecondsLeft > 0 -> Text("Try again in ${state.lockSecondsLeft} s")
-                    else -> Text("Sign in")
+                    state.lockSecondsLeft > 0 -> Text(stringResource(R.string.auth_try_again_in_seconds, state.lockSecondsLeft))
+                    else -> Text(stringResource(R.string.auth_action_sign_in))
                 }
             }
             TextButton(onClick = onCreateAccount, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("New here? Create an account")
+                Text(stringResource(R.string.auth_action_new_here))
             }
         }
     }
@@ -115,10 +117,10 @@ fun RegisterScreen(viewModel: RegisterViewModel, onBack: () -> Unit) {
         containerColor = colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text("Create account") },
+                title = { Text(stringResource(R.string.action_create_account)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to sign in") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.auth_cd_back_to_sign_in)) }
                 },
             )
         },
@@ -134,29 +136,29 @@ fun RegisterScreen(viewModel: RegisterViewModel, onBack: () -> Unit) {
         ) {
             val full = Modifier.fillMaxWidth()
             ValidatedTextField(
-                state.form.firstName, { viewModel.update(AccountField.FIRST_NAME, it) }, "First name",
+                state.form.firstName, { viewModel.update(AccountField.FIRST_NAME, it) }, stringResource(R.string.label_first_name),
                 errors[AccountField.FIRST_NAME], full, contentType = ContentType.PersonFirstName,
                 capitalization = KeyboardCapitalization.Words,
             )
             ValidatedTextField(
-                state.form.lastName, { viewModel.update(AccountField.LAST_NAME, it) }, "Last name",
+                state.form.lastName, { viewModel.update(AccountField.LAST_NAME, it) }, stringResource(R.string.label_last_name),
                 errors[AccountField.LAST_NAME], full, contentType = ContentType.PersonLastName,
                 capitalization = KeyboardCapitalization.Words,
             )
             ValidatedTextField(
-                state.form.username, { viewModel.update(AccountField.USERNAME, it) }, "Username",
+                state.form.username, { viewModel.update(AccountField.USERNAME, it) }, stringResource(R.string.label_username),
                 errors[AccountField.USERNAME], full, forceShowError = showNow(AccountField.USERNAME),
                 contentType = ContentType.NewUsername,
             )
             ValidatedTextField(
-                state.form.email, { viewModel.update(AccountField.EMAIL, it) }, "Email",
+                state.form.email, { viewModel.update(AccountField.EMAIL, it) }, stringResource(R.string.label_email),
                 errors[AccountField.EMAIL], full, forceShowError = showNow(AccountField.EMAIL),
                 contentType = ContentType.EmailAddress, keyboardType = KeyboardType.Email,
             )
             PasswordField(
-                state.form.password, { viewModel.update(AccountField.PASSWORD, it) }, "Password",
+                state.form.password, { viewModel.update(AccountField.PASSWORD, it) }, stringResource(R.string.label_password),
                 errors[AccountField.PASSWORD], full,
-                helper = "At least 8 characters, with a letter and a number",
+                helper = stringResource(R.string.validation_password_rule),
                 contentType = ContentType.NewPassword,
             )
             RevtagField(
@@ -166,13 +168,13 @@ fun RegisterScreen(viewModel: RegisterViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Button(onClick = viewModel::submit, enabled = state.canSubmit, modifier = full) {
                 if (state.submitting) CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
-                else Text("Create account")
+                else Text(stringResource(R.string.action_create_account))
             }
             TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Already have an account? Sign in")
+                Text(stringResource(R.string.auth_action_have_account))
             }
             Text(
-                "Your account is stored only on this phone.",
+                stringResource(R.string.auth_stored_on_phone),
                 style = MoneyType.eyebrow.copy(letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing),
                 color = colors.inkMuted,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp),

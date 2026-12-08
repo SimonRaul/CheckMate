@@ -1,5 +1,6 @@
 package com.checkmate.ui
 
+import com.checkmate.text.AndroidStringResolver
 import android.content.Context
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -71,7 +72,7 @@ class NewCheckFlowTest {
         }
         val config = GeminiConfig("", "test")
         vm = NewReceiptViewModel(
-            parser = GeminiReceiptParser(offline, GeminiJson, config, clock),
+            parser = GeminiReceiptParser(offline, GeminiJson, config, clock, AndroidStringResolver(context)),
             images = ImageProcessor(context),
             settingsRepository = SettingsRepository(db.settingsDao(), session),
             contactRepository = contacts,
@@ -79,6 +80,7 @@ class NewCheckFlowTest {
             authRepository = auth,
             appPreferences = AppPreferences(context),
             geminiConfig = config,
+            strings = AndroidStringResolver(context),
         )
         runBlocking {
             compose.runOnUiThread { vm.startManual() }

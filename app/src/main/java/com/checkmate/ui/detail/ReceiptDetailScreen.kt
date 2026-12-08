@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -79,6 +80,9 @@ import com.checkmate.ui.components.MateAvatar
 import com.checkmate.ui.components.PaidAvatar
 import com.checkmate.ui.components.SettledSeal
 import com.checkmate.ui.components.SectionTitle
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.checkmate.R
 import com.checkmate.ui.theme.CheckMateTheme
 import com.checkmate.ui.theme.MoneyType
 import com.checkmate.ui.theme.Motion
@@ -99,6 +103,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
     LaunchedEffect(deleted) { if (deleted) onBack() }
 
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     LaunchedEffect(notice) {
         val text = notice ?: return@LaunchedEffect
@@ -108,10 +113,13 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
     LaunchedEffect(Unit) {
         viewModel.friendSaved.collect { event ->
             if (event.created) {
-                val result = snackbar.showSnackbar("${event.name} saved to friends", actionLabel = "Undo")
+                val result = snackbar.showSnackbar(
+                    resources.getString(R.string.msg_saved_to_friends, event.name),
+                    actionLabel = resources.getString(R.string.action_undo),
+                )
                 if (result == SnackbarResult.ActionPerformed) viewModel.undoSaveFriend(event)
             } else {
-                snackbar.showSnackbar("${event.name} is already a friend, so they're linked")
+                snackbar.showSnackbar(resources.getString(R.string.detail_friend_already_linked, event.name))
             }
         }
     }
@@ -121,17 +129,17 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
         containerColor = colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text(details?.receipt?.merchantName ?: "Check", maxLines = 1) },
+                title = { Text(details?.receipt?.merchantName ?: stringResource(R.string.detail_title_fallback), maxLines = 1) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
                 },
                 actions = {
                     if (details != null) {
                         // FEAT-1: change items, mates or tip after saving.
-                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit check") }
+                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.action_edit_check)) }
                         IconButton(onClick = viewModel::delete) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete check")
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.detail_cd_delete_check))
                         }
                     }
                 },
@@ -144,7 +152,11 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                 CircularProgressIndicator()
             }
             details == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                EmptyState(Icons.AutoMirrored.Filled.ReceiptLong, "Check not found", "It may have been deleted.")
+                EmptyState(
+                    Icons.AutoMirrored.Filled.ReceiptLong,
+                    stringResource(R.string.detail_not_found_title),
+                    stringResource(R.string.detail_not_found_body),
+                )
             }
             else -> {
                 val receipt = details.receipt
@@ -165,7 +177,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "status") {
-                        GuestCheck(eyebrow = "Guest check", eyebrowTrailing = Dates.format(receipt.receiptDate)) {
+                        GuestCheck(eyebrow = stringResource(R.string.label_guest_check), eyebrowTrailing = Dates.format(receipt.receiptDate)) {
                             SettlementStatus(
                                 totalMinor = receipt.totalMinor,
                                 currency = currency,
@@ -177,7 +189,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                         }
                     }
 
-                    item(key = "mates-title") { SectionTitle("Who owes you") }
+                    item(key = "mates-title") { SectionTitle(stringResource(R.string.detail_who_owes_you)) }
                     items(details.mates.sortedBy { it.isPayer }, key = { "mate-${it.id}" }) { mate ->
                         MateRow(
                             mate = mate,
@@ -189,7 +201,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                         )
                     }
 
-                    item(key = "receipt-title") { SectionTitle("Receipt") }
+                    item(key = "receipt-title") { SectionTitle(stringResource(R.string.detail_receipt)) }
                     item(key = "receipt") {
                         GuestCheck(eyebrow = receipt.merchantName.take(28)) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -201,7 +213,12 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                                         )
                                         Text(
                                             assignments.joinToString(", ") { a ->
-                                                (mateNames[a.mateId] ?: "?") + if (a.shareWeight > 1) " ×${a.shareWeight}" else ""
+                                                val name = mateNames[a.mateId] ?: "?"
+                                                if (a.shareWeight > 1) {
+                                                    resources.getString(R.string.detail_assignee_weight, name, a.shareWeight)
+                                                } else {
+                                                    name
+                                                }
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkMuted,
@@ -210,18 +227,20 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                                 }
                             }
                             DottedRule(Modifier.padding(vertical = 10.dp))
-                            LeaderRow("Subtotal", receipt.subtotalMinor)
-                            LeaderRow("Tip", receipt.tipMinor)
-                            LeaderRow("Total", receipt.totalMinor, currency = currency, labelStyle = MoneyType.body, amountStyle = MoneyType.body)
+                            LeaderRow(stringResource(R.string.label_subtotal), receipt.subtotalMinor)
+                            LeaderRow(stringResource(R.string.label_tip), receipt.tipMinor)
+                            LeaderRow(stringResource(R.string.label_total), receipt.totalMinor, currency = currency, labelStyle = MoneyType.body, amountStyle = MoneyType.body)
                         }
                     }
 
                     receipt.imagePath?.takeIf { File(it).exists() }?.let { path ->
-                        item(key = "photo-title") { SectionTitle("Photo") }
+                        item(key = "photo-title") { SectionTitle(stringResource(R.string.detail_photo)) }
                         item(key = "photo") {
                             AsyncImage(
                                 model = File(path),
-                                contentDescription = "Receipt photo. Tap to ${if (imageExpanded) "shrink" else "enlarge"}",
+                                contentDescription = stringResource(
+                                    if (imageExpanded) R.string.detail_cd_photo_shrink else R.string.detail_cd_photo_enlarge,
+                                ),
                                 contentScale = if (imageExpanded) ContentScale.FillWidth else ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -258,7 +277,7 @@ internal fun MateRow(
             Column(Modifier.weight(1f)) {
                 Text(mate.displayName, style = MaterialTheme.typography.titleMedium)
                 if (mate.isPayer) {
-                    Text("Paid the bill", style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
+                    Text(stringResource(R.string.label_paid_the_bill), style = MaterialTheme.typography.bodySmall, color = colors.inkMuted)
                 } else {
                     Text(
                         Money.format(mate.amountOwedMinor, currency),
@@ -268,28 +287,29 @@ internal fun MateRow(
                     )
                     // UI-2: when they paid.
                     mate.paidAt?.takeIf { mate.isPaid }?.let {
-                        Text("Paid ${Dates.formatShort(it)}", style = MaterialTheme.typography.bodySmall, color = colors.checkGreen)
+                        Text(stringResource(R.string.detail_paid_on, Dates.formatShort(it)), style = MaterialTheme.typography.bodySmall, color = colors.checkGreen)
                     }
                 }
             }
             if (canResend) {
                 IconButton(onClick = onResend) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send ${mate.displayName} the request again")
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.detail_cd_resend, mate.displayName))
                 }
             }
             if (!mate.isPayer) {
+                val paidDescription = stringResource(R.string.detail_cd_mate_paid, mate.displayName)
                 // Switch + text label form ONE toggleable control: a bigger touch target,
                 // one labelled node for TalkBack, and status never carried by colour alone.
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .toggleable(value = mate.isPaid, role = Role.Switch, onValueChange = onPaidChange)
-                        .semantics { contentDescription = "${mate.displayName} paid" }
+                        .semantics { contentDescription = paidDescription }
                         .padding(4.dp),
                 ) {
                     Switch(checked = mate.isPaid, onCheckedChange = null)
                     Text(
-                        if (mate.isPaid) "Paid" else "Not paid",
+                        stringResource(if (mate.isPaid) R.string.label_paid else R.string.label_not_paid),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (mate.isPaid) colors.checkGreen else colors.inkMuted,
                     )
@@ -298,12 +318,12 @@ internal fun MateRow(
                 if (onSaveFriend != null) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "More options for ${mate.displayName}")
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.detail_cd_more_options, mate.displayName))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             val saved = mate.contactId != null
                             DropdownMenuItem(
-                                text = { Text(if (saved) "Saved as friend" else "Save as friend") },
+                                text = { Text(stringResource(if (saved) R.string.label_saved_as_friend else R.string.action_save_as_friend)) },
                                 leadingIcon = {
                                     Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = null)
                                 },
@@ -347,16 +367,16 @@ internal fun SettlementStatus(
             SettledSeal(animateIn = justSettled)
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("All settled", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics { })
+                Text(stringResource(R.string.label_all_settled), style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics { })
                 paidBackAt?.let {
-                    Text("Paid back on ${Dates.formatShort(it)}", style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
+                    Text(stringResource(R.string.detail_paid_back_on, Dates.formatShort(it)), style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Text(Money.format(totalMinor, currency), style = MoneyType.large, color = colors.inkMuted)
     } else {
-        Text("Total", style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
+        Text(stringResource(R.string.label_total), style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
         Text(Money.format(totalMinor, currency), style = MoneyType.hero)
         if (owingCount > 0) {
             Spacer(Modifier.height(12.dp))
@@ -369,7 +389,11 @@ internal fun SettlementStatus(
             )
         }
         Text(
-            if (owingCount == 0) "No one to pay you back" else "$paidCount of $owingCount paid",
+            if (owingCount == 0) {
+                stringResource(R.string.detail_no_one_to_pay_back)
+            } else {
+                pluralStringResource(R.plurals.home_paid_of_total, paidCount, paidCount, owingCount)
+            },
             style = MaterialTheme.typography.labelMedium,
             color = colors.inkMuted,
             modifier = Modifier.padding(top = 6.dp),

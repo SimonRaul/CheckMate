@@ -1,5 +1,6 @@
 package com.checkmate.ui
 
+import com.checkmate.text.AndroidStringResolver
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -68,7 +69,7 @@ class EditCheckFlowTest {
         val config = GeminiConfig("", "test")
         vmFor = { id ->
             NewReceiptViewModel(
-                parser = GeminiReceiptParser(unused, GeminiJson, config, clock),
+                parser = GeminiReceiptParser(unused, GeminiJson, config, clock, AndroidStringResolver(context)),
                 images = ImageProcessor(context),
                 settingsRepository = SettingsRepository(db.settingsDao(), session),
                 contactRepository = contacts,
@@ -76,6 +77,7 @@ class EditCheckFlowTest {
                 authRepository = auth,
                 appPreferences = AppPreferences(context),
                 geminiConfig = config,
+                strings = AndroidStringResolver(context),
                 savedStateHandle = SavedStateHandle(mapOf(NewReceiptViewModel.EDIT_RECEIPT_ID to id)),
             )
         }

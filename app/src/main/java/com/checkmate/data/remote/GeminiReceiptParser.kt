@@ -1,8 +1,10 @@
 package com.checkmate.data.remote
 
+import com.checkmate.R
 import com.checkmate.config.GeminiConfig
 import com.checkmate.domain.model.ScanError
 import com.checkmate.domain.model.ScanResult
+import com.checkmate.text.StringResolver
 import com.checkmate.util.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -26,6 +28,8 @@ class GeminiReceiptParser @Inject constructor(
     private val json: Json,
     private val config: GeminiConfig,
     private val clock: Clock,
+    /** L10N-1: names the "Tax" item in the app's language. */
+    private val strings: StringResolver,
 ) {
     /** Visible for tests: zone used to turn the printed date into epoch millis. */
     var zone: ZoneId = ZoneId.systemDefault()
@@ -75,6 +79,7 @@ class GeminiReceiptParser @Inject constructor(
             ocr = ocr,
             defaultCurrency = defaultCurrency,
             nowMillis = clock.now(),
+            taxItemName = strings.get(R.string.scan_item_tax),
             zone = zone,
             imagePath = imagePath,
             rawJson = raw,

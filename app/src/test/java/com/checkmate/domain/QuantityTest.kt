@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 /** FIX-6: quantities in thousandths. */
 class QuantityTest {
@@ -16,6 +17,15 @@ class QuantityTest {
         assertEquals("0.352", Quantity.format(352))
         assertEquals("2.5", Quantity.format(2500))
         assertEquals("12", Quantity.format(12_000))
+    }
+
+    @Test
+    fun romanianUsesADecimalCommaThatParsesBack() {
+        val ro = Locale.forLanguageTag("ro-RO")
+        assertEquals("0,352", Quantity.format(352, ro))
+        assertEquals("2", Quantity.format(2000, ro))
+        assertEquals(352, Quantity.parse(Quantity.format(352, ro)))
+        assertEquals("0,352× Ciolan", Quantity.label(352, "Ciolan", ro))
     }
 
     @Test

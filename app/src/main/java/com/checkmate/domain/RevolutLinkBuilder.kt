@@ -1,6 +1,8 @@
 package com.checkmate.domain
 
+import com.checkmate.R
 import com.checkmate.domain.model.Money
+import com.checkmate.text.UiText
 import java.math.BigDecimal
 import java.net.URLEncoder
 import java.util.Currency
@@ -33,14 +35,14 @@ object RevolutLinkBuilder {
     /** "  @RaulAl96W4 " → "raulal96w4" */
     fun normalizeRevtag(input: String): String = input.trim().removePrefix("@").trim().lowercase()
 
-    /** Returns an error message for the Settings screen, or null if the revtag is valid. */
-    fun revtagError(input: String): String? {
+    /** Returns the error to show under the field, or null if the revtag is valid. */
+    fun revtagError(input: String): UiText? {
         val tag = normalizeRevtag(input)
         return when {
-            tag.isEmpty() -> "Enter your Revolut username"
-            tag.length < 3 -> "Too short (min. 3 characters)"
-            tag.length > 32 -> "Too long (max. 32 characters)"
-            !REVTAG_PATTERN.matches(tag) -> "Only letters, digits, '.' and '_'"
+            tag.isEmpty() -> UiText.Res(R.string.revtag_error_empty)
+            tag.length < 3 -> UiText.Res(R.string.revtag_error_too_short)
+            tag.length > 32 -> UiText.Res(R.string.revtag_error_too_long)
+            !REVTAG_PATTERN.matches(tag) -> UiText.Res(R.string.revtag_error_characters)
             else -> null
         }
     }

@@ -1,10 +1,13 @@
 package com.checkmate.data.remote
 
+import com.checkmate.R
 import com.checkmate.domain.RevolutLinkBuilder
 import com.checkmate.domain.model.DraftItem
 import com.checkmate.domain.model.Money
 import com.checkmate.domain.model.Quantity
 import com.checkmate.domain.model.ReceiptDraft
+import com.checkmate.text.MoneyArg
+import com.checkmate.text.UiText
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -13,11 +16,11 @@ import kotlin.math.abs
 /**
  * Turns Gemini's [OcrReceipt] into an editable [ReceiptDraft].
  * Gemini only *proposes*: anything odd becomes a warning for the Review screen,
- * never a silent change.
+ * never a silent change. Warnings and notes are [UiText] (L10N-1); the ViewModel resolves them.
  */
 object OcrReceiptMapper {
 
-    data class Mapped(val draft: ReceiptDraft, val warnings: List<String>, val notes: List<String> = emptyList())
+    data class Mapped(val draft: ReceiptDraft, val warnings: List<UiText>, val notes: List<UiText> = emptyList())
 
     /** Differences up to this many minor units are treated as rounding noise. */
     private const val TOLERANCE_MINOR = 2L
@@ -25,15 +28,17 @@ object OcrReceiptMapper {
     private val DATE_FORMATS = listOf("yyyy-MM-dd", "dd.MM.yyyy", "dd/MM/yyyy", "dd-MM-yyyy", "yyyy/MM/dd", "dd.MM.yy")
         .map { DateTimeFormatter.ofPattern(it) }
 
+    /** @param taxItemName name of the item added for tax charged on top ("Tax"), in the app's language. */
     fun map(
         ocr: OcrReceipt,
         defaultCurrency: String,
         nowMillis: Long,
+        taxItemName: String,
         zone: ZoneId = ZoneId.systemDefault(),
         imagePath: String? = null,
         rawJson: String? = null,
     ): Mapped {
-        val warnings = mutableListOf<String>()
+        val warnings = mutableListOf<UiText>()
         val currency = normalizeCurrency(ocr.currency) ?: defaultCurrency
 
         val items = mutableListOf<DraftItem>()
@@ -43,8 +48,7 @@ object OcrReceiptMapper {
             if (item.totalPriceMinor < 0) skippedDiscountsMinor += item.totalPriceMinor else items += item
         }
         if (skippedDiscountsMinor < 0) {
-            warnings += "A discount of ${Money.format(-skippedDiscountsMinor, currency)} was left out. " +
-                "Lower an item's price to apply it."
+            warnings += UiText.Res(R.string.scan_warning_discount_left_out, listOf(MoneyArg(-skippedDiscountsMinor, currency)))
         }
 
         val itemsSum = items.sumOf { it.totalPriceMinor }
@@ -61,26 +65,26 @@ object OcrReceiptMapper {
         val suggested = Money.parseToMinor(ocr.suggestedTip)?.takeIf { it > 0 }
             ?: printedTip.takeIf { it > 0 && !tipIsCharged }
         val notes = listOfNotNull(
-            suggested?.let {
-                "This bill suggests a ${Money.format(it, currency)} tip. It wasn't added; set your tip on the next screen."
-            },
+            suggested?.let { UiText.Res(R.string.scan_note_suggested_tip, listOf(MoneyArg(it, currency))) },
         )
 
         // Tax added on top of the items (US style), rather than included (EU VAT style).
         if (tax != null && total != null && close(itemsSum + tax + tip, total) && !close(itemsSum + tip, total)) {
-            items += DraftItem(name = "Tax", unitPriceMinor = tax)
-            warnings += "Tax was added as a separate item. Assign it to everyone to share it."
+            items += DraftItem(name = taxItemName, unitPriceMinor = tax)
+            warnings += UiText.Res(R.string.scan_warning_tax_item)
         }
 
         val newSum = items.sumOf { it.totalPriceMinor }
         val expected = subtotal ?: total?.minus(tip)
         if (expected != null && items.isNotEmpty() && !close(newSum, expected)) {
-            warnings += "Items add up to ${Money.format(newSum, currency)} but the receipt says " +
-                "${Money.format(expected, currency)}. Check for missing or misread lines."
+            warnings += UiText.Res(
+                R.string.scan_warning_items_mismatch,
+                listOf(MoneyArg(newSum, currency), MoneyArg(expected, currency)),
+            )
         }
 
         val date = parseDate(ocr.date)
-        if (ocr.date != null && date == null) warnings += "Couldn't read the date, so today's date was used."
+        if (ocr.date != null && date == null) warnings += UiText.Res(R.string.scan_warning_date_unreadable)
 
         return Mapped(
             draft = ReceiptDraft(

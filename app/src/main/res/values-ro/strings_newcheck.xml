@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Romanian for values/strings_newcheck.xml. Conventions and style guide: values/strings_common.xml. -->
+<resources>
+    <string name="discard_title_new">Arunci nota asta?</string>
+    <string name="discard_title_editing">Arunci modificările?</string>
+    <string name="discard_text_new">Produsele și persoanele adăugate se vor pierde.</string>
+    <string name="discard_text_editing">Nota salvată rămâne așa cum era.</string>
+
+    <string name="review_title">Verifică produsele</string>
+    <string name="review_error_no_items">Adaugă cel puțin un produs</string>
+    <string name="review_error_unnamed_items">Dă un nume fiecărui produs</string>
+    <string name="review_label_place">Local</string>
+    <string name="review_placeholder_place">ex. Trattoria Roma</string>
+    <string name="review_items_title">Produse (%1$d)</string>
+    <string name="review_action_add_item">Adaugă un produs</string>
+    <string name="review_unnamed_item">Produs fără nume</string>
+    <string name="review_item_removed">Ai șters: %1$s</string>
+    <string name="review_row_math">" · %1$s × %2$s = "</string>
+    <string name="review_editor_math">%1$s × %2$s = %3$s</string>
+    <string name="review_edit_item_title">Editează produsul</string>
+    <string name="review_label_price_each">Preț pe bucată</string>
+    <string name="review_label_qty">Cant.</string>
+    <string name="review_cd_fewer">Mai puține</string>
+    <string name="review_cd_more">Mai multe</string>
+
+    <string name="assign_title">Cine ce a luat?</string>
+    <string name="assign_status_add_mates">Adaugă persoanele cu care împarți nota</string>
+    <plurals name="assign_status_unassigned">
+        <item quantity="one">%d produs nu e atribuit nimănui</item>
+        <item quantity="few">%d produse nu sunt atribuite nimănui</item>
+        <item quantity="other">%d de produse nu sunt atribuite nimănui</item>
+    </plurals>
+    <string name="assign_status_all_assigned">Totul e atribuit</string>
+    <string name="assign_action_next">Înainte: totalurile</string>
+    <string name="assign_mates_title">Cine împarte? (%1$d)</string>
+    <string name="assign_cd_mate_total">%1$s, %2$s până acum</string>
+    <string name="assign_cd_mate_total_options">%1$s, %2$s până acum. Atinge de două ori pentru opțiuni</string>
+    <string name="assign_action_remove_mate">Scoate din notă: %1$s</string>
+    <string name="assign_action_add_mate">Adaugă o persoană</string>
+    <string name="assign_recent">Recente</string>
+    <string name="assign_by_item">Pe produs</string>
+    <string name="assign_tap_what_mate_had">Atinge ce a luat %1$s</string>
+    <string name="assign_items_title">Produse: atinge toate persoanele care l-au împărțit</string>
+    <string name="assign_cd_more_for_item">Opțiuni pentru %1$s</string>
+    <string name="assign_action_uneven_split">Împărțire inegală…</string>
+    <string name="assign_not_assigned">Neatribuit încă</string>
+    <string name="assign_everyone">Toți</string>
+    <string name="assign_also">Împreună cu: %1$s</string>
+    <string name="assign_nobody_yet">Nimeni încă</string>
+    <string name="assign_only_mate">Doar %1$s</string>
+    <string name="assign_mate_removed">%1$s nu mai e în notă</string>
+    <string name="assign_already_friend_linked">%1$s e deja în lista de prieteni, așa că am făcut legătura</string>
+    <string name="assign_add_mate_title">Adaugă o persoană</string>
+    <string name="assign_save_to_friends">Salvează în lista de prieteni</string>
+    <string name="assign_split_item_title">Împarte: %1$s</string>
+    <string name="assign_shares_relative">Părțile sunt relative: 2 și 1 înseamnă două treimi și o treime.</string>
+    <string name="assign_cd_less">Mai puțin</string>
+    <string name="assign_cd_more">Mai mult</string>
+
+    <string name="summary_title">Cine cât plătește</string>
+    <string name="summary_action_request_all">Cere de la toți</string>
+    <string name="summary_action_save_changes">Salvează modificările</string>
+    <string name="summary_action_save_check">Salvează nota</string>
+    <string name="summary_the_bill">Nota</string>
+    <string name="summary_items">Produse</string>
+    <string name="summary_tip_other">Altul</string>
+    <string name="summary_tip_explainer">Se împarte după ce a comandat fiecare.</string>
+    <string name="summary_revtag_hint">Adaugă-ți Revtag-ul în Profil ca să incluzi un link Revolut de plată dintr-o atingere.</string>
+    <string name="summary_cd_dismiss_revtag_hint">Închide sugestia despre Revtag</string>
+    <string name="summary_request_copied">Cererea pentru %1$s a fost copiată</string>
+    <string name="summary_your_part">Partea ta</string>
+    <string name="summary_check_for">Nota pentru %1$s</string>
+    <string name="summary_owes_you">Îți datorează</string>
+    <string name="summary_nothing_assigned">Nimic atribuit</string>
+    <string name="summary_action_request_amount">Cere %1$s</string>
+    <string name="summary_cd_copy_request">Copiază cererea pentru %1$s</string>
+    <string name="summary_tip_percent">Procent</string>
+    <string name="summary_tip_amount">Sumă</string>
+    <string name="summary_tip_range">Între 0 și 100</string>
+    <string name="summary_action_set_tip">Setează bacșișul</string>
+</resources>

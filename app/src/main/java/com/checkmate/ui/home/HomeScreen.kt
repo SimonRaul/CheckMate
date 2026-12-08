@@ -57,6 +57,9 @@ import com.checkmate.ui.components.MoneyText
 import com.checkmate.ui.components.PillTone
 import com.checkmate.ui.components.StatusPill
 import com.checkmate.ui.components.SectionTitle
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.checkmate.R
 import com.checkmate.ui.theme.CheckMateTheme
 import com.checkmate.ui.theme.MoneyType
 import com.checkmate.util.Dates
@@ -76,6 +79,8 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CheckMateTheme.colors
     val snackbar = remember { SnackbarHostState() }
+    val deletedText = stringResource(R.string.home_check_deleted)
+    val undoText = stringResource(R.string.action_undo)
 
     // FIX-4: a check deleted on its detail screen disappears here at once, with Undo.
     val deleting by viewModel.deleting.collectAsStateWithLifecycle()
@@ -84,7 +89,7 @@ fun HomeScreen(
         val fresh = deleting.filterNot { it in announced }
         announced = (announced.filter { it in deleting } + fresh)
         val id = fresh.lastOrNull() ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar("Check deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
+        val result = snackbar.showSnackbar(deletedText, actionLabel = undoText, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(id)
     }
 
@@ -93,11 +98,12 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("CheckMate", style = MaterialTheme.typography.headlineSmall) },
+                title = { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
                 actions = {
                     // PROF-1: the user's avatar opens Profile (48 dp touch target, 32 dp avatar).
-                    IconButton(onClick = onOpenProfile, modifier = Modifier.semantics { contentDescription = "Profile" }) {
+                    val profileLabel = stringResource(R.string.label_profile)
+                    IconButton(onClick = onOpenProfile, modifier = Modifier.semantics { contentDescription = profileLabel }) {
                         MateAvatar(state.userName.ifBlank { "?" }, size = 32.dp, modifier = Modifier.clearAndSetSemantics { })
                     }
                 },
@@ -107,7 +113,7 @@ fun HomeScreen(
             ExtendedFloatingActionButton(
                 onClick = onScanBill,
                 icon = { Icon(Icons.Filled.CameraAlt, contentDescription = null) },
-                text = { Text("Scan bill") },
+                text = { Text(stringResource(R.string.action_scan_bill)) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             )
@@ -123,8 +129,8 @@ fun HomeScreen(
             ) {
                 EmptyState(
                     icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                    title = "No checks yet",
-                    body = "Scan a restaurant bill, tap who had what, and CheckMate sends everyone a Revolut link for their share.",
+                    title = stringResource(R.string.home_empty_title),
+                    body = stringResource(R.string.home_empty_body),
                 )
             }
             else -> LazyColumn(
@@ -141,12 +147,12 @@ fun HomeScreen(
                             value = state.query,
                             onValueChange = viewModel::setQuery,
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Search by place") },
+                            placeholder = { Text(stringResource(R.string.home_search_placeholder)) },
                             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (state.query.isNotEmpty()) {
                                     IconButton(onClick = { viewModel.setQuery("") }) {
-                                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_cd_clear_search))
                                     }
                                 }
                             },
@@ -155,11 +161,11 @@ fun HomeScreen(
                         )
                     }
                 }
-                item(key = "history-title") { SectionTitle("History") }
+                item(key = "history-title") { SectionTitle(stringResource(R.string.home_history)) }
                 if (state.receipts.isEmpty()) {
                     item(key = "no-match") {
                         Text(
-                            "No checks match \"${state.query}\".",
+                            stringResource(R.string.home_no_match, state.query),
                             modifier = Modifier.padding(16.dp),
                             color = colors.inkMuted,
                         )
@@ -178,10 +184,10 @@ fun HomeScreen(
 @Composable
 private fun OwedSlip(owed: List<CurrencyTotal>) {
     val colors = CheckMateTheme.colors
-    GuestCheck(eyebrow = "Owed to you") {
+    GuestCheck(eyebrow = stringResource(R.string.home_owed_to_you)) {
         if (owed.isEmpty()) {
-            Text("All settled", style = MoneyType.hero, color = colors.checkGreen)
-            Text("Nobody owes you anything right now.", style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
+            Text(stringResource(R.string.label_all_settled), style = MoneyType.hero, color = colors.checkGreen)
+            Text(stringResource(R.string.home_nobody_owes_you), style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
         } else {
             owed.forEach { total ->
                 Text(Money.format(total.amountMinor, total.currency), style = MoneyType.hero, color = colors.owed)
@@ -206,12 +212,19 @@ private fun ReceiptSlip(receipt: ReceiptSummary, onClick: () -> Unit) {
             )
             if (receipt.mateCount > 0) {
                 Spacer(Modifier.width(8.dp))
-                if (settled) StatusPill("Settled", PillTone.Settled)
-                else StatusPill("${receipt.paidCount} of ${receipt.mateCount} paid", PillTone.Neutral)
+                if (settled) StatusPill(stringResource(R.string.home_settled), PillTone.Settled)
+                else StatusPill(
+                    pluralStringResource(R.plurals.home_paid_of_total, receipt.paidCount, receipt.paidCount, receipt.mateCount),
+                    PillTone.Neutral,
+                )
             }
         }
         Text(
-            "${Dates.format(receipt.receiptDate)} · ${receipt.mateCount} ${if (receipt.mateCount == 1) "mate" else "mates"}",
+            stringResource(
+                R.string.home_receipt_meta,
+                Dates.format(receipt.receiptDate),
+                pluralStringResource(R.plurals.count_mates, receipt.mateCount, receipt.mateCount),
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = colors.inkMuted,
         )
@@ -225,7 +238,7 @@ private fun ReceiptSlip(receipt: ReceiptSummary, onClick: () -> Unit) {
             )
             if (!settled && receipt.outstandingMinor > 0) {
                 MoneyText(receipt.outstandingMinor, receipt.currency, style = MoneyType.body, color = colors.owed)
-                Text(" still owed", style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
+                Text(stringResource(R.string.home_still_owed), style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
             }
         }
     }

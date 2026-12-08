@@ -1,5 +1,8 @@
 package com.checkmate.data.remote
 
+import com.checkmate.R
+import com.checkmate.text.MoneyArg
+import com.checkmate.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +18,7 @@ class CannedBillsTest {
         GeminiJson.decodeFromString(OcrReceipt.serializer(), json),
         defaultCurrency = "RON",
         nowMillis = 0L,
+        taxItemName = "Tax",
         zone = ZoneOffset.UTC,
     )
 
@@ -69,7 +73,7 @@ class CannedBillsTest {
             assertEquals(12_300L, result.draft.subtotalMinor)
             assertTrue(result.warnings.toString(), result.warnings.isEmpty())
             assertEquals(
-                listOf("This bill suggests a 17.00 RON tip. It wasn't added; set your tip on the next screen."),
+                listOf(UiText.Res(R.string.scan_note_suggested_tip, listOf(MoneyArg(1700, "RON")))),
                 result.notes,
             )
         }

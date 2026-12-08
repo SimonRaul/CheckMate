@@ -20,7 +20,15 @@ import com.checkmate.data.repository.PasswordChangeResult
 import com.checkmate.data.repository.SettingsRepository
 import com.checkmate.domain.auth.AccountField
 import com.checkmate.domain.auth.AccountForm
+import com.checkmate.R
+import com.checkmate.domain.PaymentMessageStrings
 import com.checkmate.domain.auth.AccountValidator
+import com.checkmate.text.StringResolver
+import com.checkmate.text.defaultMessageTemplate
+import com.checkmate.text.messageTemplate
+import com.checkmate.text.paymentMessageStrings
+import com.checkmate.text.resolve
+import com.checkmate.text.resolveValues
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -48,6 +56,7 @@ class ProfileViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val settingsRepository: SettingsRepository,
     contacts: ContactRepository,
+    private val strings: StringResolver,
 ) : ViewModel() {
     private val deleteError = MutableStateFlow<String?>(null)
 
@@ -75,7 +84,7 @@ class ProfileViewModel @Inject constructor(
     /** AUTH-5. On success the session ends and the app shows Login. */
     fun deleteAccount(password: String) {
         viewModelScope.launch {
-            if (!auth.deleteAccount(password)) deleteError.value = "That password is wrong"
+            if (!auth.deleteAccount(password)) deleteError.value = strings.get(R.string.profile_error_wrong_password)
         }
     }
 
@@ -89,11 +98,12 @@ class ProfileViewModel @Inject constructor(
 data class EditProfileUiState(
     val loaded: Boolean = false,
     val form: AccountForm = AccountForm(),
+    /** [AccountValidator] errors for [form], as text in the app's language (set by the ViewModel). */
+    val fieldErrors: Map<AccountField, String> = emptyMap(),
     val serverErrors: Map<AccountField, String> = emptyMap(),
     val saving: Boolean = false,
     val saved: Boolean = false,
 ) {
-    private val fieldErrors get() = AccountValidator.validateProfile(form)
     val errors: Map<AccountField, String> get() = fieldErrors + serverErrors
     val canSave: Boolean get() = loaded && fieldErrors.isEmpty() && serverErrors.isEmpty() && !saving
 }
@@ -101,8 +111,12 @@ data class EditProfileUiState(
 @HiltViewModel
 class EditProfileViewModel @Inject constructor(
     private val auth: AuthRepository,
+    private val strings: StringResolver,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(EditProfileUiState())
+    private val _state = MutableStateFlow(EditProfileUiState().validated())
+
+    private fun EditProfileUiState.validated() =
+        copy(fieldErrors = strings.resolveValues(AccountValidator.validateProfile(form)))
     val state: StateFlow<EditProfileUiState> = _state.asStateFlow()
 
     init {
@@ -112,7 +126,7 @@ class EditProfileViewModel @Inject constructor(
                 it.copy(
                     loaded = true,
                     form = AccountForm(u.firstName, u.lastName, u.username, u.email, revtag = u.revtag.orEmpty()),
-                )
+                ).validated()
             }
         }
     }
@@ -126,7 +140,7 @@ class EditProfileViewModel @Inject constructor(
             AccountField.PASSWORD -> it.form
             AccountField.REVTAG -> it.form.copy(revtag = value)
         }
-        it.copy(form = form, serverErrors = it.serverErrors - field)
+        it.copy(form = form, serverErrors = it.serverErrors - field).validated()
     }
 
     fun save() {
@@ -136,7 +150,8 @@ class EditProfileViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = auth.updateProfile(s.form)) {
                 AccountResult.Success -> _state.update { it.copy(saving = false, saved = true) }
-                is AccountResult.Invalid -> _state.update { it.copy(saving = false, serverErrors = result.errors) }
+                is AccountResult.Invalid ->
+                    _state.update { it.copy(saving = false, serverErrors = strings.resolveValues(result.errors)) }
             }
         }
     }
@@ -148,22 +163,26 @@ data class ChangePasswordUiState(
     val current: String = "",
     val new: String = "",
     val currentError: String? = null,
+    /** [AccountValidator.passwordError] for [new], as text (set by the ViewModel). */
+    val newError: String? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
 ) {
-    val newError: String? get() = AccountValidator.passwordError(new)
     val canSave: Boolean get() = current.isNotEmpty() && newError == null && !saving
 }
 
 @HiltViewModel
 class ChangePasswordViewModel @Inject constructor(
     private val auth: AuthRepository,
+    private val strings: StringResolver,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(ChangePasswordUiState())
+    private val _state = MutableStateFlow(ChangePasswordUiState(newError = newPasswordError("")))
     val state: StateFlow<ChangePasswordUiState> = _state.asStateFlow()
 
+    private fun newPasswordError(value: String): String? = AccountValidator.passwordError(value)?.let(strings::resolve)
+
     fun setCurrent(value: String) = _state.update { it.copy(current = value, currentError = null) }
-    fun setNew(value: String) = _state.update { it.copy(new = value) }
+    fun setNew(value: String) = _state.update { it.copy(new = value, newError = newPasswordError(value)) }
 
     fun save() {
         val s = _state.value
@@ -173,7 +192,7 @@ class ChangePasswordViewModel @Inject constructor(
             when (val r = auth.changePassword(s.current, s.new)) {
                 PasswordChangeResult.Success -> _state.update { it.copy(saving = false, saved = true) }
                 PasswordChangeResult.WrongCurrentPassword ->
-                    _state.update { it.copy(saving = false, currentError = "That's not your current password") }
+                    _state.update { it.copy(saving = false, currentError = strings.get(R.string.profile_error_wrong_current_password)) }
                 is PasswordChangeResult.InvalidNewPassword -> _state.update { it.copy(saving = false) }
             }
         }
@@ -183,6 +202,8 @@ class ChangePasswordViewModel @Inject constructor(
 // ---------------------------------------------------------------- Payment message
 
 data class MessageTemplateUiState(
+    /** L10N-1: words and locale for the preview, in the app's language. */
+    val messageStrings: PaymentMessageStrings,
     val loaded: Boolean = false,
     val template: String = "",
     val revtag: String = "",
@@ -194,8 +215,9 @@ data class MessageTemplateUiState(
 class MessageTemplateViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val auth: AuthRepository,
+    private val strings: StringResolver,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(MessageTemplateUiState())
+    private val _state = MutableStateFlow(MessageTemplateUiState(messageStrings = strings.paymentMessageStrings()))
     val state: StateFlow<MessageTemplateUiState> = _state.asStateFlow()
 
     init {
@@ -203,17 +225,20 @@ class MessageTemplateViewModel @Inject constructor(
             val s = settingsRepository.get()
             val user = auth.currentUser.first()
             _state.update {
-                it.copy(loaded = true, template = s.messageTemplate, revtag = user?.revtag.orEmpty(), currency = s.currency)
+                // No template of their own: show the default in the app's language (L10N-1).
+                it.copy(loaded = true, template = strings.messageTemplate(s), revtag = user?.revtag.orEmpty(), currency = s.currency)
             }
         }
     }
 
     fun edit(value: String) = _state.update { it.copy(template = value) }
 
-    fun reset() = edit(UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE)
+    fun reset() = edit(strings.defaultMessageTemplate())
 
     fun save() {
-        val template = _state.value.template
+        // The default (in any language) is stored as "use the default", so it follows the app's language.
+        val typed = _state.value.template
+        val template = if (typed == strings.defaultMessageTemplate()) UserSettingsEntity.USE_DEFAULT_TEMPLATE else typed
         viewModelScope.launch {
             settingsRepository.update { it.copy(messageTemplate = template) }
             _state.update { it.copy(saved = true) }
@@ -257,6 +282,7 @@ class FriendChecksViewModel @Inject constructor(
 @HiltViewModel
 class FriendsViewModel @Inject constructor(
     private val contacts: ContactRepository,
+    private val strings: StringResolver,
 ) : ViewModel() {
     val friends: StateFlow<List<FriendSummary>?> = contacts.withCounts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -275,10 +301,10 @@ class FriendsViewModel @Inject constructor(
             val clean = name.trim()
             if (clean.isEmpty()) return@launch
             if (contacts.find(clean) != null) {
-                _message.value = "$clean is already a friend"
+                _message.value = strings.get(R.string.friends_already_friend, clean)
             } else {
                 contacts.findOrCreate(clean, phone)
-                _message.value = "$clean saved to friends"
+                _message.value = strings.get(R.string.msg_saved_to_friends, clean)
             }
         }
     }
@@ -289,7 +315,7 @@ class FriendsViewModel @Inject constructor(
             if (clean.isEmpty()) return@launch
             val existing = contacts.find(clean)
             if (existing != null && existing.id != friend.contact.id) {
-                _message.value = "$clean is already a friend"
+                _message.value = strings.get(R.string.friends_already_friend, clean)
             } else {
                 contacts.update(friend.contact.copy(name = clean, phone = phone.trim().ifEmpty { null }))
             }
@@ -299,7 +325,7 @@ class FriendsViewModel @Inject constructor(
     fun delete(friend: FriendSummary) {
         viewModelScope.launch {
             contacts.delete(friend.contact)
-            _message.value = "${friend.contact.name} deleted"
+            _message.value = strings.get(R.string.friends_deleted, friend.contact.name)
         }
     }
 

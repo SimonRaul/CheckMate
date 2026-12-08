@@ -4,14 +4,14 @@ import com.checkmate.domain.model.DraftMate
 import com.checkmate.domain.model.Money
 import com.checkmate.domain.model.MateShare
 import com.checkmate.domain.model.ReceiptDraft
-import java.time.Instant
+import com.checkmate.util.Dates
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Everything needed to write one mate's payment request. */
 data class PaymentRequest(
     val mateName: String,
+    /** Blank when the check has no name: the message then uses [PaymentMessageStrings.defaultMerchant]. */
     val merchant: String,
     val dateMillis: Long,
     val amountMinor: Long,
@@ -20,6 +20,25 @@ data class PaymentRequest(
     val itemLabels: List<String>,
     /** Revolut link, or null when the user has no Revtag (it's optional). */
     val link: String?,
+)
+
+/**
+ * L10N-1: the builder's own words, and the locale for amounts and dates. The caller builds it
+ * from string resources (see `StringResolver.paymentMessageStrings()`), so this stays pure Kotlin.
+ */
+data class PaymentMessageStrings(
+    /** {items} when no item is listed: "your share". */
+    val yourShare: String,
+    /** {merchant} when the check has no name: "dinner". */
+    val defaultMerchant: String,
+    /** First line of the group message; `%1$s` = merchant. */
+    val groupHeader: String,
+    /** Same with the sender's name; `%1$s` = merchant, `%2$s` = sender. */
+    val groupHeaderWithSender: String,
+    /** Last line of the group message: "— sent with CheckMate". */
+    val signature: String,
+    /** Decimal separator, "lei" for RON in Romanian, month names. */
+    val locale: Locale,
 )
 
 /**
@@ -32,19 +51,21 @@ data class PaymentRequest(
  */
 object PaymentMessageBuilder {
 
-    private val DATE_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
-
-    fun build(template: String, request: PaymentRequest, zone: ZoneId = ZoneId.systemDefault()): String {
+    fun build(
+        template: String,
+        request: PaymentRequest,
+        strings: PaymentMessageStrings,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String {
         val link = request.link
         val source = if (link == null) removeLinkSentences(template) else template
-        val date = DATE_FORMAT.format(Instant.ofEpochMilli(request.dateMillis).atZone(zone))
         val values = mapOf(
             "{name}" to request.mateName,
-            "{merchant}" to request.merchant,
-            "{date}" to date,
-            "{amount}" to Money.format(request.amountMinor),
+            "{merchant}" to request.merchant.ifBlank { strings.defaultMerchant },
+            "{date}" to Dates.format(request.dateMillis, zone, strings.locale),
+            "{amount}" to Money.format(request.amountMinor, strings.locale),
             "{currency}" to request.currency,
-            "{items}" to request.itemLabels.joinToString(", ").ifEmpty { "your share" },
+            "{items}" to request.itemLabels.joinToString(", ").ifEmpty { strings.yourShare },
             "{link}" to (link ?: ""),
         )
         // Single pass so a value that happens to contain "{...}" is never substituted again.
@@ -86,7 +107,7 @@ object PaymentMessageBuilder {
         val link = RevolutLinkBuilder.buildOrNull(revtag, draft.currency, share.totalMinor)
         return PaymentRequest(
             mateName = mate.displayName.trim(),
-            merchant = draft.merchantName.trim().ifEmpty { "dinner" },
+            merchant = draft.merchantName.trim(),
             dateMillis = draft.receiptDate,
             amountMinor = share.totalMinor,
             currency = draft.currency,
@@ -99,17 +120,18 @@ object PaymentMessageBuilder {
     fun buildGroupMessage(
         merchant: String,
         requests: List<PaymentRequest>,
+        strings: PaymentMessageStrings,
         senderName: String = "",
     ): String = buildString {
-        append("🧾 $merchant: here's what everyone owes")
-        if (senderName.isNotBlank()) append(" ${senderName.trim()}")
-        appendLine(":")
+        val header = if (senderName.isBlank()) strings.groupHeader.format(strings.locale, merchant)
+        else strings.groupHeaderWithSender.format(strings.locale, merchant, senderName.trim())
+        appendLine(header)
         requests.forEach { r ->
-            append("• ${r.mateName}: ${Money.format(r.amountMinor, r.currency)}")
+            append("• ${r.mateName}: ${Money.format(r.amountMinor, r.currency, strings.locale)}")
             if (r.link != null) append(" → ${r.link}")
             appendLine()
         }
-        append("— sent with CheckMate")
+        append(strings.signature)
     }
 
     /** "Pizza", "½ Wine", "⅔ Beer", "2/5 Platter" for the items a mate is part of. */

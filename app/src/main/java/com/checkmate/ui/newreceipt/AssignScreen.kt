@@ -76,6 +76,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.checkmate.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.checkmate.data.db.entity.ContactEntity
 import com.checkmate.domain.SplitCalculator
@@ -94,6 +98,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val draft = state.draft
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     var showAddMate by remember { mutableStateOf(false) }
     var weightsFor by remember { mutableStateOf<String?>(null) }
     // UI-4: assign item by item, or pick a person and tap everything they had.
@@ -107,13 +112,19 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
             is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
             is NewReceiptEvent.FriendSaved ->
                 if (event.created) {
-                    val result = snackbar.showSnackbar("${event.name} saved to friends", actionLabel = "Undo")
+                    val result = snackbar.showSnackbar(
+                        resources.getString(R.string.msg_saved_to_friends, event.name),
+                        actionLabel = resources.getString(R.string.action_undo),
+                    )
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoSaveFriend(event)
                 } else {
-                    snackbar.showSnackbar("${event.name} is already a friend, so they're linked")
+                    snackbar.showSnackbar(resources.getString(R.string.assign_already_friend_linked, event.name))
                 }
             is NewReceiptEvent.MateRemoved -> {
-                val result = snackbar.showSnackbar("${event.mate.displayName} removed", actionLabel = "Undo")
+                val result = snackbar.showSnackbar(
+                    resources.getString(R.string.assign_mate_removed, event.mate.displayName),
+                    actionLabel = resources.getString(R.string.action_undo),
+                )
                 if (result == SnackbarResult.ActionPerformed) viewModel.undoRemoveMate(event)
             }
             else -> Unit
@@ -125,10 +136,10 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
         containerColor = CheckMateTheme.colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text("Who had what?") },
+                title = { Text(stringResource(R.string.assign_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = CheckMateTheme.colors.desk),
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
                 },
             )
         },
@@ -141,16 +152,16 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                 ) {
                     Text(
                         when {
-                            !state.hasOtherMates -> "Add the mates you're splitting with"
-                            unassigned > 0 -> "$unassigned ${if (unassigned == 1) "item needs" else "items need"} someone"
-                            else -> "Everything is assigned"
+                            !state.hasOtherMates -> stringResource(R.string.assign_status_add_mates)
+                            unassigned > 0 -> pluralStringResource(R.plurals.assign_status_unassigned, unassigned, unassigned)
+                            else -> stringResource(R.string.assign_status_all_assigned)
                         },
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (state.hasOtherMates && unassigned == 0) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = onNext, enabled = state.hasOtherMates && state.split.isComplete) { Text("Next: totals") }
+                    Button(onClick = onNext, enabled = state.hasOtherMates && state.split.isComplete) { Text(stringResource(R.string.assign_action_next)) }
                 }
             }
         },
@@ -160,13 +171,18 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { SectionTitle("Who's splitting? (${draft.mates.size})") }
+            item { SectionTitle(stringResource(R.string.assign_mates_title, draft.mates.size)) }
             item {
                 // UI-4: one horizontally scrolling row, however many mates there are.
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(draft.mates, key = { it.key }) { mate ->
                         val total = state.split.shareFor(mate.key)?.subtotalMinor ?: 0L
                         var menuOpen by remember { mutableStateOf(false) }
+                        val chipDescription = stringResource(
+                            if (mate.isPayer) R.string.assign_cd_mate_total else R.string.assign_cd_mate_total_options,
+                            mate.displayName,
+                            Money.format(total),
+                        )
                         // The whole chip (48 dp tall) is the target; removing asks first in a menu,
                         // instead of an 18 dp "x" that is easy to miss or hit by accident.
                         Box {
@@ -186,14 +202,13 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                                     { Icon(Icons.Filled.MoreVert, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) }
                                 },
                                 modifier = Modifier.semantics {
-                                    contentDescription = "${mate.displayName}, ${Money.format(total)} so far" +
-                                        if (mate.isPayer) "" else ". Double tap for options"
+                                    contentDescription = chipDescription
                                 },
                             )
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 val saved = mate.contactId != null
                                 DropdownMenuItem(
-                                    text = { Text(if (saved) "Saved as friend" else "Save as friend") },
+                                    text = { Text(stringResource(if (saved) R.string.label_saved_as_friend else R.string.action_save_as_friend)) },
                                     leadingIcon = {
                                         Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = null)
                                     },
@@ -204,7 +219,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Remove ${mate.displayName}") },
+                                    text = { Text(stringResource(R.string.assign_action_remove_mate, mate.displayName)) },
                                     leadingIcon = { Icon(Icons.Filled.Close, contentDescription = null) },
                                     onClick = {
                                         menuOpen = false
@@ -217,7 +232,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                     item(key = "add-mate") {
                         AssistChip(
                             onClick = { showAddMate = true },
-                            label = { Text("Add mate") },
+                            label = { Text(stringResource(R.string.assign_action_add_mate)) },
                             leadingIcon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
                         )
                     }
@@ -226,7 +241,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
             if (state.suggestions.isNotEmpty()) {
                 item {
                     Column {
-                        Text("Recent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.assign_recent), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.suggestions.take(8).forEach { contact ->
                                 SuggestionChip(
@@ -246,12 +261,12 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                         selected = !byPerson,
                         onClick = { byPerson = false },
                         shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text("By item") }
+                    ) { Text(stringResource(R.string.assign_by_item)) }
                     SegmentedButton(
                         selected = byPerson,
                         onClick = { byPerson = true },
                         shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text("By person") }
+                    ) { Text(stringResource(R.string.label_by_person)) }
                 }
             }
             if (byPerson && person != null) {
@@ -267,7 +282,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                         }
                     }
                 }
-                item { SectionTitle("Tap what ${person.displayName} had") }
+                item { SectionTitle(stringResource(R.string.assign_tap_what_mate_had, person.displayName)) }
                 items(draft.items, key = { "person-" + it.key }) { item ->
                     PersonItemRow(
                         item = item,
@@ -278,7 +293,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                     )
                 }
             } else {
-                item { SectionTitle("Items: tap everyone who shared it") }
+                item { SectionTitle(stringResource(R.string.assign_items_title)) }
                 items(draft.items, key = { it.key }) { item ->
                     ItemAssignmentCard(
                         item = item,
@@ -337,11 +352,11 @@ private fun ItemAssignmentCard(
                 // UI-4: "Uneven split" lives in the item's menu instead of always taking a row.
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "More for ${item.name}")
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.assign_cd_more_for_item, item.name))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Uneven split…") },
+                            text = { Text(stringResource(R.string.assign_action_uneven_split)) },
                             leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null) },
                             enabled = item.assignments.size > 1,
                             onClick = { menuOpen = false; onAdjust() },
@@ -363,7 +378,7 @@ private fun ItemAssignmentCard(
                 }
             }
             if (unassigned) {
-                Text("Not assigned yet", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.assign_not_assigned), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -390,7 +405,7 @@ private fun EveryoneChip(selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text("Everyone") },
+        label = { Text(stringResource(R.string.assign_everyone)) },
         leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null) },
     )
 }
@@ -417,9 +432,9 @@ private fun PersonItemRow(
                 Text(Quantity.label(item.quantityMilli, item.name), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     when {
-                        others.isNotEmpty() -> "Also: " + others.joinToString(", ")
-                        item.assignments.isEmpty() -> "Nobody yet"
-                        else -> "Only ${mate.displayName}"
+                        others.isNotEmpty() -> stringResource(R.string.assign_also, others.joinToString(", "))
+                        item.assignments.isEmpty() -> stringResource(R.string.assign_nobody_yet)
+                        else -> stringResource(R.string.assign_only_mate, mate.displayName)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (item.assignments.isEmpty()) MaterialTheme.colorScheme.error else CheckMateTheme.colors.inkMuted,
@@ -442,13 +457,13 @@ private fun AddMateDialog(
     val matches = suggestions.filter { it.name.contains(name.trim(), ignoreCase = true) }.take(6)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a mate") },
+        title = { Text(stringResource(R.string.assign_add_mate_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.label_name)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onAdd(name, null, saveToFriends) }),
@@ -459,7 +474,7 @@ private fun AddMateDialog(
                     modifier = Modifier.toggleable(value = saveToFriends, role = Role.Checkbox, onValueChange = { saveToFriends = it }),
                 ) {
                     Checkbox(checked = saveToFriends, onCheckedChange = null)
-                    Text("Save to friends", modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.assign_save_to_friends), modifier = Modifier.padding(start = 8.dp))
                 }
                 if (matches.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -472,9 +487,9 @@ private fun AddMateDialog(
             TextButton(onClick = {
                 val exact = suggestions.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
                 onAdd(exact?.name ?: name, exact?.id, saveToFriends)
-            }, enabled = name.isNotBlank()) { Text("Add") }
+            }, enabled = name.isNotBlank()) { Text(stringResource(R.string.action_add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -490,11 +505,11 @@ private fun ShareWeightsDialog(
     val parts = SplitCalculator.allocate(item.totalPriceMinor, assigned.map { item.assignments.getValue(it.key).toLong() })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Split ${item.name}") },
+        title = { Text(stringResource(R.string.assign_split_item_title, item.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Shares are relative: 2 and 1 means two thirds and one third.",
+                    stringResource(R.string.assign_shares_relative),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 assigned.forEachIndexed { i, mate ->
@@ -502,17 +517,17 @@ private fun ShareWeightsDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(mate.displayName, modifier = Modifier.weight(1f))
                         IconButton(onClick = { onWeight(mate.key, weight - 1) }, enabled = weight > 1) {
-                            Icon(Icons.Filled.Remove, contentDescription = "Less")
+                            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.assign_cd_less))
                         }
                         Text("$weight", style = MaterialTheme.typography.titleMedium)
                         IconButton(onClick = { onWeight(mate.key, weight + 1) }) {
-                            Icon(Icons.Filled.Add, contentDescription = "More")
+                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.assign_cd_more))
                         }
                         MoneyText(parts[i], currency)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
     )
 }

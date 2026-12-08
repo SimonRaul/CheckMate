@@ -79,6 +79,10 @@ android {
             // Opt-in live Gemini test: ./gradlew testDebugUnitTest -Pcheckmate.live=true --tests '*GeminiLiveTest*'
             it.systemProperty("checkmate.live", providers.gradleProperty("checkmate.live").getOrElse("false"))
             it.systemProperty("checkmate.model", providers.gradleProperty("checkmate.model").getOrElse(""))
+            // L10N-1: money and dates follow the default locale; pin it so JVM tests don't
+            // depend on the machine's language. Tests that check Romanian pass a Locale.
+            it.systemProperty("user.language", "en")
+            it.systemProperty("user.country", "US")
         }
     }
 }

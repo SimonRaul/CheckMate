@@ -55,6 +55,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.checkmate.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.checkmate.domain.PaymentMessageBuilder
 import com.checkmate.domain.SplitCalculator
@@ -89,6 +92,7 @@ fun SummaryScreen(
     val draft = state.draft
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var showCustomTip by remember { mutableStateOf(false) }
     val colors = CheckMateTheme.colors
@@ -109,10 +113,10 @@ fun SummaryScreen(
         containerColor = colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text("Who pays what") },
+                title = { Text(stringResource(R.string.summary_title)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back)) }
                 },
             )
         },
@@ -129,11 +133,11 @@ fun SummaryScreen(
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Request all", modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(R.string.summary_action_request_all), modifier = Modifier.padding(start = 8.dp))
                     }
                     Button(onClick = viewModel::save, enabled = state.canSave, modifier = Modifier.weight(1f)) {
                         if (state.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text(if (state.editing) "Save changes" else "Save check")
+                        else Text(stringResource(if (state.editing) R.string.summary_action_save_changes else R.string.summary_action_save_check))
                     }
                 }
             }
@@ -145,19 +149,19 @@ fun SummaryScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "bill") {
-                GuestCheck(eyebrow = "The bill", eyebrowTrailing = draft.merchantName.take(24)) {
-                    LeaderRow("Items", state.split.subtotalMinor)
-                    LeaderRow("Tip", state.split.tipMinor)
+                GuestCheck(eyebrow = stringResource(R.string.summary_the_bill), eyebrowTrailing = draft.merchantName.take(24)) {
+                    LeaderRow(stringResource(R.string.summary_items), state.split.subtotalMinor)
+                    LeaderRow(stringResource(R.string.label_tip), state.split.tipMinor)
                     DottedRule(Modifier.padding(vertical = 8.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("Total", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.label_total), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         Text(Money.format(state.split.totalMinor, draft.currency), style = MoneyType.large)
                     }
                 }
             }
             item(key = "tip") {
                 Column {
-                    SectionTitle("Tip")
+                    SectionTitle(stringResource(R.string.label_tip))
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         TIP_PRESETS.forEachIndexed { index, pct ->
                             SegmentedButton(
@@ -171,11 +175,11 @@ fun SummaryScreen(
                             selected = draft.tipPercent !in TIP_PRESETS,
                             onClick = { showCustomTip = true },
                             shape = SegmentedButtonDefaults.itemShape(TIP_PRESETS.size, TIP_PRESETS.size + 1),
-                            label = { Text("Other") },
+                            label = { Text(stringResource(R.string.summary_tip_other)) },
                         )
                     }
                     Text(
-                        "Split by what each person ordered.",
+                        stringResource(R.string.summary_tip_explainer),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkMuted,
                         modifier = Modifier.padding(top = 6.dp, start = 4.dp),
@@ -189,13 +193,13 @@ fun SummaryScreen(
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Payments, contentDescription = null)
                             Text(
-                                "Add your Revtag in Profile to include a one-tap Revolut link.",
+                                stringResource(R.string.summary_revtag_hint),
                                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            TextButton(onClick = onAddRevtag) { Text("Add") }
+                            TextButton(onClick = onAddRevtag) { Text(stringResource(R.string.action_add)) }
                             IconButton(onClick = viewModel::dismissRevtagHint) {
-                                Icon(Icons.Filled.Close, contentDescription = "Dismiss Revtag tip")
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.summary_cd_dismiss_revtag_hint))
                             }
                         }
                     }
@@ -215,7 +219,7 @@ fun SummaryScreen(
                     onCopy = {
                         viewModel.paymentMessage(mate.key)?.let {
                             ShareUtils.copy(context, it)
-                            scope.launch { snackbar.showSnackbar("Request for ${mate.displayName} copied") }
+                            scope.launch { snackbar.showSnackbar(resources.getString(R.string.summary_request_copied, mate.displayName)) }
                         }
                     },
                 )
@@ -254,14 +258,14 @@ private fun MateCheck(
 ) {
     val colors = CheckMateTheme.colors
     val lines = remember(draft, mate.key) { linesFor(draft, mate.key) }
-    GuestCheck(eyebrow = if (mate.isPayer) "Your part" else "Check for ${mate.displayName}") {
+    GuestCheck(eyebrow = if (mate.isPayer) stringResource(R.string.summary_your_part) else stringResource(R.string.summary_check_for, mate.displayName)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             MateAvatar(mate.displayName)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(mate.displayName, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (mate.isPayer) "Paid the bill" else "Owes you",
+                    stringResource(if (mate.isPayer) R.string.label_paid_the_bill else R.string.summary_owes_you),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.inkMuted,
                 )
@@ -274,22 +278,22 @@ private fun MateCheck(
         }
         Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (lines.isEmpty()) {
-                Text("Nothing assigned", style = MoneyType.line, color = colors.inkMuted)
+                Text(stringResource(R.string.summary_nothing_assigned), style = MoneyType.line, color = colors.inkMuted)
             }
             lines.forEach { (label, amount) -> LeaderRow(label, amount) }
-            LeaderRow("Tip", share.tipShareMinor, labelColor = colors.inkMuted, amountColor = colors.inkMuted)
+            LeaderRow(stringResource(R.string.label_tip), share.tipShareMinor, labelColor = colors.inkMuted, amountColor = colors.inkMuted)
         }
         if (canRequest) {
             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onRequest, modifier = Modifier.weight(1f)) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(
-                        "Request ${Money.format(share.totalMinor, draft.currency)}",
+                        stringResource(R.string.summary_action_request_amount, Money.format(share.totalMinor, draft.currency)),
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
                 IconButton(onClick = onCopy) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy request for ${mate.displayName}")
+                    Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.summary_cd_copy_request, mate.displayName))
                 }
             }
         }
@@ -316,7 +320,7 @@ private fun CustomTipDialog(
     val percent = percentText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tip") },
+        title = { Text(stringResource(R.string.label_tip)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -324,28 +328,28 @@ private fun CustomTipDialog(
                         selected = byPercent,
                         onClick = { byPercent = true },
                         shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        label = { Text("Percent") },
+                        label = { Text(stringResource(R.string.summary_tip_percent)) },
                     )
                     SegmentedButton(
                         selected = !byPercent,
                         onClick = { byPercent = false },
                         shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        label = { Text("Amount") },
+                        label = { Text(stringResource(R.string.summary_tip_amount)) },
                     )
                 }
                 if (byPercent) {
                     OutlinedTextField(
                         value = percentText,
                         onValueChange = { percentText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5) },
-                        label = { Text("Tip") },
+                        label = { Text(stringResource(R.string.label_tip)) },
                         suffix = { Text("%") },
                         isError = percentText.isNotEmpty() && percent == null,
-                        supportingText = { Text("Between 0 and 100") },
+                        supportingText = { Text(stringResource(R.string.summary_tip_range)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                 } else {
-                    MoneyField(valueMinor = currentMinor, onValueChange = { amount = it }, label = "Tip", suffix = currency)
+                    MoneyField(valueMinor = currentMinor, onValueChange = { amount = it }, label = stringResource(R.string.label_tip), suffix = currency)
                 }
             }
         },
@@ -353,8 +357,8 @@ private fun CustomTipDialog(
             TextButton(
                 onClick = { if (byPercent) percent?.let(onPercent) else onFixed(amount) },
                 enabled = !byPercent || percent != null,
-            ) { Text("Set tip") }
+            ) { Text(stringResource(R.string.summary_action_set_tip)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
