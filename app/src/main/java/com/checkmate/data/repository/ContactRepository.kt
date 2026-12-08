@@ -1,6 +1,8 @@
 package com.checkmate.data.repository
 
 import com.checkmate.data.db.dao.ContactDao
+import com.checkmate.data.db.dao.FriendBalance
+import com.checkmate.data.db.dao.FriendCheck
 import com.checkmate.data.db.dao.FriendSummary
 import com.checkmate.data.db.entity.ContactEntity
 import com.checkmate.data.session.Session
@@ -29,6 +31,23 @@ class ContactRepository @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val withCounts: Flow<List<FriendSummary>> = session.userId.flatMapLatest { id ->
         if (id == null) flowOf(emptyList()) else dao.observeWithCounts(id)
+    }
+
+    /** FRND-4: what each friend still owes, per currency. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val balances: Flow<List<FriendBalance>> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else dao.observeBalances(id)
+    }
+
+    /** FRND-4: the checks [contactId] is on, newest first. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun checksFor(contactId: Long): Flow<List<FriendCheck>> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else dao.observeChecks(id, contactId)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(contactId: Long): Flow<ContactEntity?> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(null) else dao.observeById(id, contactId)
     }
 
     suspend fun find(name: String): ContactEntity? = dao.findByName(session.requireUserId(), name.trim())

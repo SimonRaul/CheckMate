@@ -82,7 +82,8 @@ fun SummaryScreen(
     viewModel: NewReceiptViewModel,
     onBack: () -> Unit,
     onAddRevtag: () -> Unit,
-    onSaved: (Long) -> Unit,
+    /** [notice]: FEAT-1 message to show on the detail screen (who was marked unpaid). */
+    onSaved: (Long, String?) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val draft = state.draft
@@ -94,7 +95,7 @@ fun SummaryScreen(
 
     HandleFlowEvents(viewModel, FlowScreen.Summary) { event ->
         when (event) {
-            is NewReceiptEvent.Saved -> onSaved(event.receiptId)
+            is NewReceiptEvent.Saved -> onSaved(event.receiptId, event.notice)
             is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
             else -> Unit
         }
@@ -132,7 +133,7 @@ fun SummaryScreen(
                     }
                     Button(onClick = viewModel::save, enabled = state.canSave, modifier = Modifier.weight(1f)) {
                         if (state.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("Save check")
+                        else Text(if (state.editing) "Save changes" else "Save check")
                     }
                 }
             }

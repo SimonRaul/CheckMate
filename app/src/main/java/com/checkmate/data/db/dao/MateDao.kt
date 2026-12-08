@@ -13,6 +13,10 @@ interface MateDao {
     @Query("UPDATE mates SET contact_id = :contactId WHERE id = :mateId")
     suspend fun setContact(mateId: Long, contactId: Long?)
 
+    /** FEAT-1: editing replaces the mates (delete items first, so no assignment points here). */
+    @Query("DELETE FROM mates WHERE receipt_id = :receiptId")
+    suspend fun deleteForReceipt(receiptId: Long)
+
     @Query("UPDATE mates SET is_paid = :paid, paid_at = :paidAt WHERE id = :mateId")
     suspend fun setPaid(mateId: Long, paid: Boolean, paidAt: Long?)
 }

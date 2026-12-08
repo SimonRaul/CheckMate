@@ -4,6 +4,8 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.checkmate.data.db.CheckMateDatabase
+import com.checkmate.domain.SplitCalculator
+import com.checkmate.data.db.relation.toDraft
 import com.checkmate.data.db.entity.UserSettingsEntity
 import com.checkmate.data.repository.ContactRepository
 import com.checkmate.data.repository.ReceiptRepository
@@ -265,5 +267,72 @@ class CheckMateDatabaseTest {
         assertNotNull(db.receiptDao().getById(userId, keep))
         assertNull(db.receiptDao().getById(userId, gone))
         assertFalse(pending.undo(gone)) // too late
+    }
+
+    // ---- FEAT-1: edit a saved check --------------------------------------------
+
+    @Test
+    fun editingKeepsIdPhotoAndDateAndOnlyResetsPaidMatesWhoseShareChanged() = runBlocking {
+        val id = receipts.saveReceipt(draft.copy(imagePath = "/photo.jpg"), shares)
+        val before = db.receiptDao().getById(userId, id)!!
+        before.mates.filter { !it.isPayer }.forEach { receipts.setMatePaid(it.id, true) }
+        val anaPaidAt = db.receiptDao().getById(userId, id)!!.mates.first { it.displayName == "Ana" }.paidAt
+
+        // Wine 30.00 → 40.00: Bob's share changes, Ana's (pizza + 10% tip) doesn't.
+        val edited = db.receiptDao().getById(userId, id)!!.toDraft().let { d ->
+            d.copy(
+                merchantName = "Trattoria Roma",
+                items = d.items.map { if (it.name == "Wine") it.copy(unitPriceMinor = 4000, totalPriceMinor = 4000) else it },
+                tipMinor = 800,
+            )
+        }
+        val result = receipts.updateReceipt(id, edited, SplitCalculator.calculate(edited).shares)
+
+        assertEquals(listOf("Bob"), result.markedUnpaid)
+        val after = db.receiptDao().getById(userId, id)!!
+        assertEquals(id, after.receipt.id)
+        assertEquals(before.receipt.createdAt, after.receipt.createdAt)
+        assertEquals("/photo.jpg", after.receipt.imagePath)
+        assertEquals("Trattoria Roma", after.receipt.merchantName)
+        assertEquals(8800L, after.receipt.totalMinor)
+        assertEquals(1L, count("receipts"))
+        assertEquals(2L, count("items"))
+        assertEquals(3L, count("mates"))
+        val ana = after.mates.first { it.displayName == "Ana" }
+        val bob = after.mates.first { it.displayName == "Bob" }
+        assertTrue(ana.isPaid)
+        assertEquals(anaPaidAt, ana.paidAt)
+        assertFalse(bob.isPaid)
+        assertNull(bob.paidAt)
+        assertTrue(after.mates.first { it.isPayer }.isPaid)
+    }
+
+    @Test
+    fun editingWithoutChangesKeepsEveryonePaid() = runBlocking {
+        val id = receipts.saveReceipt(draft, shares)
+        db.receiptDao().getById(userId, id)!!.mates.filter { !it.isPayer }.forEach { receipts.setMatePaid(it.id, true) }
+        val same = db.receiptDao().getById(userId, id)!!.toDraft()
+        val result = receipts.updateReceipt(id, same, SplitCalculator.calculate(same).shares)
+        assertTrue(result.markedUnpaid.isEmpty())
+        assertTrue(db.receiptDao().getById(userId, id)!!.mates.all { it.isPaid })
+    }
+
+    // ---- FRND-4: friend balances --------------------------------------------------
+
+    @Test
+    fun friendBalanceSumsUnpaidSharesAcrossChecks() = runBlocking {
+        val anaContact = contacts.findOrCreate("Ana")
+        val linked = draft.copy(mates = listOf(me, ana.copy(contactId = anaContact.id), bob))
+        val first = receipts.saveReceipt(linked, shares)
+        receipts.saveReceipt(linked.copy(merchantName = "Burger Bar"), shares)
+
+        assertEquals(8800L, contacts.balances.first().single { it.contactId == anaContact.id }.amountMinor)
+        val anaOnFirst = db.receiptDao().getById(userId, first)!!.mates.first { it.displayName == "Ana" }
+        receipts.setMatePaid(anaOnFirst.id, true)
+
+        assertEquals(4400L, contacts.balances.first().single { it.contactId == anaContact.id }.amountMinor)
+        val checks = contacts.checksFor(anaContact.id).first()
+        assertEquals(2, checks.size)
+        assertEquals(1, checks.count { it.isPaid })
     }
 }

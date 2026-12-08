@@ -16,6 +16,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object MessageTemplateRoute
 
 @Serializable data object FriendsRoute
+/** FRND-4: one friend's checks and balance. */
+@Serializable data class FriendRoute(val contactId: Long)
 
 // Signed out (AUTH-4)
 @Serializable data object LoginRoute
@@ -34,3 +36,12 @@ import kotlinx.serialization.Serializable
 @Serializable data object AssignRoute
 
 @Serializable data object SummaryRoute
+
+/**
+ * FEAT-1: Review → Assign → Summary for a saved check. Its own graph (and so its own
+ * NewReceiptViewModel), which reads [receiptId] from the graph's SavedStateHandle.
+ */
+@Serializable data class EditReceiptGraph(val receiptId: Long)
+@Serializable data object EditReviewRoute
+@Serializable data object EditAssignRoute
+@Serializable data object EditSummaryRoute

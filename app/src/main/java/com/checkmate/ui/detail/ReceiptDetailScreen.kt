@@ -42,6 +42,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -87,7 +89,7 @@ import java.io.File
 /** Screen 6: one saved check. Its job: track who has paid you back. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
+fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, onEdit: () -> Unit = {}) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -97,6 +99,12 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
     LaunchedEffect(deleted) { if (deleted) onBack() }
 
     val snackbar = remember { SnackbarHostState() }
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    LaunchedEffect(notice) {
+        val text = notice ?: return@LaunchedEffect
+        viewModel.noticeShown()
+        snackbar.showSnackbar(text, duration = SnackbarDuration.Long)
+    }
     LaunchedEffect(Unit) {
         viewModel.friendSaved.collect { event ->
             if (event.created) {
@@ -120,6 +128,8 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                 },
                 actions = {
                     if (details != null) {
+                        // FEAT-1: change items, mates or tip after saving.
+                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit check") }
                         IconButton(onClick = viewModel::delete) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete check")
                         }

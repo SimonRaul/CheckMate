@@ -3,6 +3,7 @@ package com.checkmate.data.db.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import androidx.room.Transaction
 import com.checkmate.data.db.entity.ReceiptEntity
 import com.checkmate.data.db.relation.CurrencyTotal
@@ -16,6 +17,9 @@ interface ReceiptDao {
 
     @Insert
     suspend fun insert(receipt: ReceiptEntity): Long
+
+    @Update
+    suspend fun update(receipt: ReceiptEntity)
 
     /** History list, newest first, optionally filtered by merchant name. */
     @Query(

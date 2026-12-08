@@ -86,54 +86,111 @@ class ReceiptRepository @Inject constructor(
                 ),
             )
 
-            val itemIds = itemDao.insertAll(
-                draft.items.mapIndexed { index, item ->
-                    ItemEntity(
-                        receiptId = receiptId,
-                        name = item.name.trim(),
-                        quantityMilli = item.quantityMilli,
-                        unitPriceMinor = item.unitPriceMinor,
-                        totalPriceMinor = item.totalPriceMinor,
-                        position = index,
-                    )
-                },
-            )
-            val itemIdByKey = draft.items.map { it.key }.zip(itemIds).toMap()
-
-            val mateEntities = draft.mates.map { mate ->
-                val share = sharesByMate.getValue(mate.key)
-                // FRND-1: never create friends here. Only mates picked from saved friends
-                // (or saved on purpose with "Save as friend") are linked to a contact.
-                val contactId = if (mate.isPayer) null else mate.contactId?.also { contacts.markUsed(it) }
-                MateEntity(
-                    receiptId = receiptId,
-                    contactId = contactId,
-                    displayName = mate.displayName.trim(),
-                    isPayer = mate.isPayer,
-                    subtotalMinor = share.subtotalMinor,
-                    tipShareMinor = share.tipShareMinor,
-                    amountOwedMinor = if (mate.isPayer) 0 else share.totalMinor,
-                    // The payer has nothing to pay back.
-                    isPaid = mate.isPayer,
-                    paidAt = if (mate.isPayer) now else null,
-                )
-            }
-            val mateIds = mateDao.insertAll(mateEntities)
-            val mateIdByKey = draft.mates.map { it.key }.zip(mateIds).toMap()
-
-            itemDao.insertAssignments(
-                draft.items.flatMap { item ->
-                    item.assignments.map { (mateKey, weight) ->
-                        ItemAssignmentEntity(
-                            itemId = itemIdByKey.getValue(item.key),
-                            mateId = mateIdByKey.getValue(mateKey),
-                            shareWeight = weight,
-                        )
-                    }
-                },
-            )
+            insertContents(receiptId, draft, sharesByMate, now, previousMates = emptyMap())
             receiptId
         }
+    }
+
+    /** Outcome of [updateReceipt]: mates who had paid but whose share changed, so are unpaid again. */
+    data class UpdateResult(val markedUnpaid: List<String>)
+
+    /**
+     * FEAT-1: replaces a saved check's items, mates and assignments in ONE transaction, keeping
+     * its id, photo and creation date. A mate who had paid keeps that status if their amount is
+     * the same; if it changed they are marked unpaid and named in the result.
+     */
+    suspend fun updateReceipt(id: Long, draft: ReceiptDraft, shares: List<MateShare>): UpdateResult {
+        validate(draft, shares)
+        val sharesByMate = shares.associateBy { it.mateKey }
+        val now = clock.now()
+        val userId = session.requireUserId()
+
+        return db.withTransaction {
+            val existing = requireNotNull(receiptDao.getById(userId, id)) { "Check not found" }
+            receiptDao.update(
+                existing.receipt.copy(
+                    merchantName = draft.merchantName.trim().ifEmpty { "Unknown" },
+                    receiptDate = draft.receiptDate,
+                    currency = draft.currency.trim().uppercase(),
+                    subtotalMinor = draft.subtotalMinor,
+                    tipMinor = draft.tipMinor,
+                    tipPercent = draft.tipPercent,
+                    totalMinor = draft.totalMinor,
+                    note = draft.note?.trim()?.ifEmpty { null },
+                ),
+            )
+            // Saved mates come back from toDraft() keyed by their id.
+            val previous = existing.mates.associateBy { it.id.toString() }
+            itemDao.deleteForReceipt(id)
+            mateDao.deleteForReceipt(id)
+            UpdateResult(insertContents(id, draft, sharesByMate, now, previous))
+        }
+    }
+
+    /** Items → mates (+ contacts) → assignments. @return names of mates whose paid status was reset. */
+    private suspend fun insertContents(
+        receiptId: Long,
+        draft: ReceiptDraft,
+        sharesByMate: Map<String, MateShare>,
+        now: Long,
+        previousMates: Map<String, MateEntity>,
+    ): List<String> {
+        val itemIds = itemDao.insertAll(
+            draft.items.mapIndexed { index, item ->
+                ItemEntity(
+                    receiptId = receiptId,
+                    name = item.name.trim(),
+                    quantityMilli = item.quantityMilli,
+                    unitPriceMinor = item.unitPriceMinor,
+                    totalPriceMinor = item.totalPriceMinor,
+                    position = index,
+                )
+            },
+        )
+        val itemIdByKey = draft.items.map { it.key }.zip(itemIds).toMap()
+
+        val markedUnpaid = mutableListOf<String>()
+        val mateEntities = draft.mates.map { mate ->
+            val share = sharesByMate.getValue(mate.key)
+            // FRND-1: never create friends here. Only mates picked from saved friends
+            // (or saved on purpose with "Save as friend") are linked to a contact.
+            val contactId = if (mate.isPayer) null else mate.contactId?.also { contacts.markUsed(it) }
+            val owed = if (mate.isPayer) 0 else share.totalMinor
+            val before = previousMates[mate.key]
+            val keepsPaid = before != null && before.isPaid && before.amountOwedMinor == owed
+            if (!mate.isPayer && before != null && before.isPaid && !keepsPaid) markedUnpaid += mate.displayName.trim()
+            MateEntity(
+                receiptId = receiptId,
+                contactId = contactId,
+                displayName = mate.displayName.trim(),
+                isPayer = mate.isPayer,
+                subtotalMinor = share.subtotalMinor,
+                tipShareMinor = share.tipShareMinor,
+                amountOwedMinor = owed,
+                // The payer has nothing to pay back.
+                isPaid = mate.isPayer || keepsPaid,
+                paidAt = when {
+                    mate.isPayer -> before?.paidAt ?: now
+                    keepsPaid -> before?.paidAt
+                    else -> null
+                },
+            )
+        }
+        val mateIds = mateDao.insertAll(mateEntities)
+        val mateIdByKey = draft.mates.map { it.key }.zip(mateIds).toMap()
+
+        itemDao.insertAssignments(
+            draft.items.flatMap { item ->
+                item.assignments.map { (mateKey, weight) ->
+                    ItemAssignmentEntity(
+                        itemId = itemIdByKey.getValue(item.key),
+                        mateId = mateIdByKey.getValue(mateKey),
+                        shareWeight = weight,
+                    )
+                }
+            },
+        )
+        return markedUnpaid
     }
 
     /** Links (or unlinks, with null) a mate on a saved check to a friend (FRND-2). */

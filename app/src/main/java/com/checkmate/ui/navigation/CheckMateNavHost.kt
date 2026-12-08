@@ -14,6 +14,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.checkmate.ui.detail.ReceiptDetailViewModel
+import androidx.navigation.toRoute
 import com.checkmate.ui.auth.LoginScreen
 import com.checkmate.ui.auth.RegisterScreen
 import com.checkmate.ui.detail.ReceiptDetailScreen
@@ -25,6 +27,7 @@ import com.checkmate.ui.newreceipt.ScanScreen
 import com.checkmate.ui.newreceipt.SummaryScreen
 import com.checkmate.ui.profile.ChangePasswordScreen
 import com.checkmate.ui.profile.EditProfileScreen
+import com.checkmate.ui.profile.FriendChecksScreen
 import com.checkmate.ui.profile.FriendsScreen
 import com.checkmate.ui.profile.MessageTemplateScreen
 import com.checkmate.ui.profile.ProfileScreen
@@ -95,11 +98,59 @@ fun CheckMateNavHost(navController: NavHostController = rememberNavController())
             MessageTemplateScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
         }
         composable<FriendsRoute> {
-            FriendsScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
+            FriendsScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.navigateUp() },
+                onOpenFriend = { id -> navController.navigate(FriendRoute(id)) },
+            )
+        }
+        composable<FriendRoute> {
+            FriendChecksScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.navigateUp() },
+                onOpenReceipt = { id -> navController.navigate(ReceiptRoute(id)) },
+            )
         }
 
-        composable<ReceiptRoute> {
-            ReceiptDetailScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
+        composable<ReceiptRoute> { entry ->
+            val id = entry.toRoute<ReceiptRoute>().id
+            ReceiptDetailScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.navigateUp() },
+                onEdit = { navController.navigate(EditReceiptGraph(id)) },
+            )
+        }
+
+        // FEAT-1: the same screens, pre-filled from the saved check; Save changes returns to it.
+        navigation<EditReceiptGraph>(startDestination = EditReviewRoute) {
+            fun close() = navController.popBackStack<EditReceiptGraph>(inclusive = true)
+            composable<EditReviewRoute> { entry ->
+                ReviewItemsScreen(
+                    viewModel = entry.editReceiptViewModel(navController),
+                    onBack = { close() },
+                    onNext = { navController.navigate(EditAssignRoute) { launchSingleTop = true } },
+                    onDiscard = { close() },
+                )
+            }
+            composable<EditAssignRoute> { entry ->
+                AssignScreen(
+                    viewModel = entry.editReceiptViewModel(navController),
+                    onBack = { navController.navigateUp() },
+                    onNext = { navController.navigate(EditSummaryRoute) { launchSingleTop = true } },
+                )
+            }
+            composable<EditSummaryRoute> { entry ->
+                SummaryScreen(
+                    viewModel = entry.editReceiptViewModel(navController),
+                    onBack = { navController.navigateUp() },
+                    onAddRevtag = { navController.navigate(EditProfileRoute) },
+                    onSaved = { _, notice ->
+                        close()
+                        // The detail screen is on top again; hand it the "marked unpaid" notice.
+                        navController.currentBackStackEntry?.savedStateHandle?.set(ReceiptDetailViewModel.NOTICE, notice)
+                    },
+                )
+            }
         }
 
         navigation<NewReceiptGraph>(startDestination = ScanRoute) {
@@ -130,7 +181,7 @@ fun CheckMateNavHost(navController: NavHostController = rememberNavController())
                     viewModel = entry.newReceiptViewModel(navController),
                     onBack = { navController.navigateUp() },
                     onAddRevtag = { navController.navigate(EditProfileRoute) },
-                    onSaved = { id ->
+                    onSaved = { id, _ ->
                         navController.navigate(ReceiptRoute(id)) {
                             popUpTo<NewReceiptGraph> { inclusive = true }
                         }
@@ -145,6 +196,12 @@ fun CheckMateNavHost(navController: NavHostController = rememberNavController())
 @Composable
 private fun NavBackStackEntry.newReceiptViewModel(navController: NavController): NewReceiptViewModel {
     val graphEntry = remember(this) { navController.getBackStackEntry<NewReceiptGraph>() }
+    return hiltViewModel(graphEntry)
+}
+
+@Composable
+private fun NavBackStackEntry.editReceiptViewModel(navController: NavController): NewReceiptViewModel {
+    val graphEntry = remember(this) { navController.getBackStackEntry<EditReceiptGraph>() }
     return hiltViewModel(graphEntry)
 }
 

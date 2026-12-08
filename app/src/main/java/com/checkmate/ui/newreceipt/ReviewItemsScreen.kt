@@ -1,5 +1,6 @@
 package com.checkmate.ui.newreceipt
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import com.checkmate.ui.theme.MoneyType
 import com.checkmate.ui.theme.CheckMateTheme
@@ -95,6 +96,7 @@ fun ReviewItemsScreen(
                 onDiscard()
             },
             onKeepEditing = { confirmDiscard = false },
+            editing = viewModel.uiState.value.editing,
         )
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -107,6 +109,8 @@ fun ReviewItemsScreen(
         // Manual entry starts with one empty row: open it straight away.
         draft.items.singleOrNull()?.takeIf { it.name.isBlank() && it.totalPriceMinor == 0L }?.let { editingKey = it.key }
     }
+
+    BackHandler(enabled = state.editing && state.hasUnsavedWork) { confirmDiscard = true }
 
     HandleFlowEvents(viewModel, FlowScreen.Review) { event ->
         when (event) {
@@ -124,10 +128,13 @@ fun ReviewItemsScreen(
         containerColor = CheckMateTheme.colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text("Check the items") },
+                title = { Text(if (state.editing) "Edit check" else "Check the items") },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = CheckMateTheme.colors.desk),
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    // FEAT-1: leaving an edited check asks first; a new check just goes back to Scan.
+                    IconButton(onClick = { if (state.editing && state.hasUnsavedWork) confirmDiscard = true else onBack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
                 },
             )
         },

@@ -2,6 +2,9 @@ package com.checkmate.ui.newreceipt
 
 import android.net.Uri
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.first
+import com.checkmate.data.db.relation.toDraft
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.checkmate.config.GeminiConfig
 import com.checkmate.data.db.entity.ContactEntity
@@ -12,6 +15,7 @@ import com.checkmate.data.repository.ContactRepository
 import com.checkmate.data.session.AppPreferences
 import com.checkmate.data.repository.ReceiptRepository
 import com.checkmate.data.repository.SettingsRepository
+import com.checkmate.domain.EditNotice
 import com.checkmate.domain.PaymentMessageBuilder
 import com.checkmate.domain.RevolutLinkBuilder
 import com.checkmate.domain.SplitCalculator
@@ -60,7 +64,8 @@ data class PendingEvent(val id: Long, val screen: FlowScreen, val event: NewRece
 
 sealed interface NewReceiptEvent {
     data object OpenReview : NewReceiptEvent
-    data class Saved(val receiptId: Long) : NewReceiptEvent
+    /** [notice]: FEAT-1 message for the detail screen, e.g. who was marked unpaid. */
+    data class Saved(val receiptId: Long, val notice: String? = null) : NewReceiptEvent
     data class Message(val text: String) : NewReceiptEvent
 
     /** FRND-2. [created] is false when the name matched an existing friend (linked, nothing to undo). */
@@ -88,6 +93,10 @@ data class NewReceiptUiState(
     val revtag: String = "",
     val firstName: String = "",
     val revtagHintDismissed: Boolean = true,
+    /** FEAT-1: editing a saved check rather than making a new one. */
+    val editing: Boolean = false,
+    /** FEAT-1: the saved check was changed in this flow. */
+    val editChanged: Boolean = false,
 ) {
     val itemsValid: Boolean
         get() = draft.items.isNotEmpty() && draft.items.all { it.name.isNotBlank() && it.totalPriceMinor >= 0 }
@@ -98,7 +107,7 @@ data class NewReceiptUiState(
 
     /** FIX-3: something the person typed or scanned would be lost by leaving. */
     val hasUnsavedWork: Boolean
-        get() = draft.items.any { it.name.isNotBlank() || it.totalPriceMinor > 0 } || draft.mates.any { !it.isPayer }
+        get() = if (editing) editChanged else draft.items.any { it.name.isNotBlank() || it.totalPriceMinor > 0 } || draft.mates.any { !it.isPayer }
 
     /** Saved friends who are not in this split yet. */
     val suggestions: List<ContactEntity>
@@ -121,7 +130,12 @@ class NewReceiptViewModel @Inject constructor(
     authRepository: AuthRepository,
     private val appPreferences: AppPreferences,
     geminiConfig: GeminiConfig,
+    savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
+
+    /** FEAT-1: set when the flow was opened with Edit on a saved check (EditReceiptGraph). */
+    private val editingId: Long? = savedStateHandle.get<Long>(EDIT_RECEIPT_ID)
+
 
     private val draft = MutableStateFlow(ReceiptDraft())
     private val warnings = MutableStateFlow<List<String>>(emptyList())
@@ -133,6 +147,23 @@ class NewReceiptViewModel @Inject constructor(
     /** Photo of the current draft; deleted if the flow is abandoned. */
     private var imagePath: String? = null
     private var saved = false
+
+    /** FEAT-1: the check as loaded, to tell whether anything was changed. */
+    @Volatile private var originalDraft: ReceiptDraft? = null
+
+    /** A saved check's photo belongs to that check: editing never deletes it. */
+    private val ownsImage: Boolean get() = editingId == null
+
+    init {
+        editingId?.let { id ->
+            viewModelScope.launch {
+                val saved = receiptRepository.observeReceipt(id).first() ?: return@launch
+                val loaded = withTip(saved.toDraft())
+                originalDraft = loaded
+                draft.value = loaded
+            }
+        }
+    }
 
     // FIX-9: events are state addressed to one screen, not one Channel shared by four screens,
     // so a screen that is animating out can't swallow a snackbar meant for the next one.
@@ -179,6 +210,8 @@ class NewReceiptViewModel @Inject constructor(
             revtag = user?.revtag.orEmpty(),
             firstName = user?.firstName.orEmpty(),
             revtagHintDismissed = hintDismissed,
+            editing = editingId != null,
+            editChanged = editingId != null && originalDraft != null && local.draft != originalDraft,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, NewReceiptUiState(aiConfigured = aiConfigured))
 
@@ -369,7 +402,7 @@ class NewReceiptViewModel @Inject constructor(
 
     /** FIX-3 / FIX-10: throw the draft away and delete its photo. The screen then leaves the flow. */
     fun discard() {
-        images.delete(imagePath)
+        if (ownsImage) images.delete(imagePath)
         imagePath = null
         scanJob?.cancel()
         draft.value = ReceiptDraft()
@@ -379,8 +412,8 @@ class NewReceiptViewModel @Inject constructor(
     }
 
     fun removeMate(key: String) {
-        if (key == PAYER_KEY) return
         val d = draft.value
+        if (d.mates.firstOrNull { it.key == key }?.isPayer != false) return
         val index = d.mates.indexOfFirst { it.key == key }.takeIf { it >= 0 } ?: return
         val mate = d.mates[index]
         val assignments = d.items.mapNotNull { item -> item.assignments[key]?.let { item.key to it } }.toMap()
@@ -466,9 +499,16 @@ class NewReceiptViewModel @Inject constructor(
         saving.value = true
         viewModelScope.launch {
             try {
-                val id = receiptRepository.saveReceipt(state.draft, state.split.shares)
-                saved = true
-                post(FlowScreen.Summary, NewReceiptEvent.Saved(id))
+                val editing = editingId
+                if (editing == null) {
+                    val id = receiptRepository.saveReceipt(state.draft, state.split.shares)
+                    saved = true
+                    post(FlowScreen.Summary, NewReceiptEvent.Saved(id))
+                } else {
+                    val result = receiptRepository.updateReceipt(editing, state.draft, state.split.shares)
+                    saved = true
+                    post(FlowScreen.Summary, NewReceiptEvent.Saved(editing, EditNotice.markedUnpaid(result.markedUnpaid)))
+                }
             } catch (e: IllegalArgumentException) {
                 message(FlowScreen.Summary, e.message ?: "Couldn't save the receipt")
             } finally {
@@ -479,7 +519,7 @@ class NewReceiptViewModel @Inject constructor(
 
     override fun onCleared() {
         // Flow abandoned before saving: don't leave the photo behind.
-        if (!saved) images.delete(imagePath)
+        if (!saved && ownsImage) images.delete(imagePath)
     }
 
     // ---- helpers -----------------------------------------------------------------
@@ -498,5 +538,8 @@ class NewReceiptViewModel @Inject constructor(
 
     companion object {
         const val PAYER_KEY = "payer"
+
+        /** Argument name of EditReceiptGraph (FEAT-1). */
+        const val EDIT_RECEIPT_ID = "receiptId"
     }
 }

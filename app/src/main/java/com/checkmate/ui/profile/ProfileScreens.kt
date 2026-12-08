@@ -63,6 +63,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.checkmate.util.Dates
+import com.checkmate.ui.components.PillTone
+import com.checkmate.ui.components.StatusPill
+import com.checkmate.ui.theme.MoneyType
+import com.checkmate.domain.model.Money
 import com.checkmate.data.db.dao.FriendSummary
 import com.checkmate.domain.PaymentMessageBuilder
 import com.checkmate.domain.PaymentRequest
@@ -394,8 +399,9 @@ private fun preview(state: MessageTemplateUiState): String = PaymentMessageBuild
 // ================================================================= Friends (FRND-3)
 
 @Composable
-fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit) {
+fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit, onOpenFriend: (Long) -> Unit = {}) {
     val friends by viewModel.friends.collectAsStateWithLifecycle()
+    val balances by viewModel.balances.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<FriendSummary?>(null) }
@@ -440,14 +446,27 @@ fun FriendsScreen(viewModel: FriendsViewModel, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(list, key = { it.contact.id }) { friend ->
-                    Card {
+                    val owed = balances[friend.contact.id].orEmpty()
+                    // FRND-4: the whole card opens the friend's checks.
+                    Card(onClick = { onOpenFriend(friend.contact.id) }) {
                         ListItem(
                             headlineContent = { Text(friend.contact.name) },
                             supportingContent = {
-                                Text(
-                                    if (friend.checkCount == 1) "On 1 check" else "On ${friend.checkCount} checks",
-                                    color = colors.inkMuted,
-                                )
+                                Column {
+                                    Text(
+                                        if (friend.checkCount == 1) "On 1 check" else "On ${friend.checkCount} checks",
+                                        color = colors.inkMuted,
+                                    )
+                                    if (owed.isNotEmpty()) {
+                                        Text(
+                                            "Owes " + owed.joinToString(" · ") { Money.format(it.amountMinor, it.currency) },
+                                            style = MoneyType.line,
+                                            color = colors.owed,
+                                        )
+                                    } else if (friend.checkCount > 0) {
+                                        Text("Settled up", color = colors.inkMuted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                             },
                             leadingContent = {
                                 MateAvatar(friend.contact.name, colorHex = friend.contact.colorHex, modifier = Modifier.clearAndSetSemantics { })
@@ -520,3 +539,66 @@ private fun FriendDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+/** FRND-4: everything one friend is on, with what they still owe. */
+@Composable
+fun FriendChecksScreen(viewModel: FriendChecksViewModel, onBack: () -> Unit, onOpenReceipt: (Long) -> Unit) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = CheckMateTheme.colors
+    val name = state.friend?.name.orEmpty()
+    ProfileScaffold(title = name.ifEmpty { "Friend" }, onBack = onBack) { padding ->
+        when {
+            state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            state.checks.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    icon = Icons.Filled.Groups,
+                    title = "No checks with $name yet",
+                    body = "Pick $name from your friends when you split a bill and the check shows up here.",
+                )
+            }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "balance") {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        Text(
+                            if (state.owed.isEmpty()) "SETTLED UP" else "STILL OWES YOU",
+                            style = MoneyType.eyebrow,
+                            color = colors.inkMuted,
+                        )
+                        if (state.owed.isEmpty()) {
+                            Text("$name has paid you back for every check.", style = MaterialTheme.typography.bodyLarge)
+                        } else {
+                            state.owed.forEach { (currency, amount) ->
+                                Text(Money.format(amount, currency), style = MoneyType.hero, color = colors.owed)
+                            }
+                        }
+                    }
+                }
+                items(state.checks, key = { it.receiptId }) { check ->
+                    Card(onClick = { onOpenReceipt(check.receiptId) }) {
+                        ListItem(
+                            headlineContent = { Text(check.merchantName, maxLines = 1) },
+                            supportingContent = { Text(Dates.format(check.receiptDate), color = colors.inkMuted) },
+                            trailingContent = {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(Money.format(check.amountOwedMinor, check.currency), style = MoneyType.body)
+                                    StatusPill(
+                                        if (check.isPaid) "Paid" else "Owes",
+                                        if (check.isPaid) PillTone.Settled else PillTone.Neutral,
+                                    )
+                                }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = colors.paper),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

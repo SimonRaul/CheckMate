@@ -81,6 +81,14 @@ class ReceiptDetailViewModel @Inject constructor(
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReceiptDetailUiState())
 
+    /** FEAT-1: set by the edit flow on return, e.g. "Ana's share changed, so Ana is marked unpaid." */
+    val notice: StateFlow<String?> = savedStateHandle.getStateFlow(NOTICE, null)
+    private val handle = savedStateHandle
+
+    fun noticeShown() {
+        handle[NOTICE] = null
+    }
+
     private val _deleted = MutableStateFlow(false)
     val deleted: StateFlow<Boolean> = _deleted.asStateFlow()
 
@@ -101,5 +109,10 @@ class ReceiptDetailViewModel @Inject constructor(
         val draftMate = draft.mates.firstOrNull { it.key == mate.id.toString() } ?: return null
         val request = PaymentMessageBuilder.requestFor(draft, draftMate, mate.toShare(), state.revtag) ?: return null
         return PaymentMessageBuilder.build(state.settings.messageTemplate, request)
+    }
+
+    companion object {
+        /** SavedStateHandle key for [notice]. */
+        const val NOTICE = "edit_notice"
     }
 }

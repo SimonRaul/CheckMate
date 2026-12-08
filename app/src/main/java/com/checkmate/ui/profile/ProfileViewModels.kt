@@ -2,7 +2,15 @@ package com.checkmate.ui.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.toRoute
+import com.checkmate.data.db.dao.FriendBalance
+import com.checkmate.data.db.dao.FriendCheck
 import com.checkmate.data.db.dao.FriendSummary
+import com.checkmate.data.db.entity.ContactEntity
+import com.checkmate.data.repository.PendingReceiptDeletes
+import com.checkmate.ui.navigation.FriendRoute
+import kotlinx.coroutines.flow.map
 import com.checkmate.data.db.entity.UserEntity
 import com.checkmate.data.db.entity.UserSettingsEntity
 import com.checkmate.data.repository.AccountResult
@@ -213,6 +221,37 @@ class MessageTemplateViewModel @Inject constructor(
     }
 }
 
+// ---------------------------------------------------------------- Friend's checks (FRND-4)
+
+data class FriendChecksUiState(
+    val loading: Boolean = true,
+    val friend: ContactEntity? = null,
+    val checks: List<FriendCheck> = emptyList(),
+) {
+    /** Still owed across all checks, per currency (largest first). */
+    val owed: List<Pair<String, Long>>
+        get() = checks.filterNot { it.isPaid }.groupBy { it.currency }
+            .map { (currency, list) -> currency to list.sumOf { it.amountOwedMinor } }
+            .filter { it.second > 0 }.sortedByDescending { it.second }
+}
+
+@HiltViewModel
+class FriendChecksViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    contacts: ContactRepository,
+    pendingDeletes: PendingReceiptDeletes,
+) : ViewModel() {
+    private val contactId = savedStateHandle.toRoute<FriendRoute>().contactId
+
+    val uiState: StateFlow<FriendChecksUiState> = combine(
+        contacts.observe(contactId),
+        contacts.checksFor(contactId),
+        pendingDeletes.ids,
+    ) { friend, checks, hidden ->
+        FriendChecksUiState(loading = false, friend = friend, checks = checks.filterNot { it.receiptId in hidden })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FriendChecksUiState())
+}
+
 // ---------------------------------------------------------------- Friends (FRND-3)
 
 @HiltViewModel
@@ -221,6 +260,11 @@ class FriendsViewModel @Inject constructor(
 ) : ViewModel() {
     val friends: StateFlow<List<FriendSummary>?> = contacts.withCounts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** FRND-4: contact id → what that friend still owes, per currency. */
+    val balances: StateFlow<Map<Long, List<FriendBalance>>> = contacts.balances
+        .map { list -> list.groupBy { it.contactId } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()

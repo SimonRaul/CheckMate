@@ -8,11 +8,11 @@ import androidx.compose.runtime.Composable
 
 /** FIX-3 / FIX-10: leaving a check with work in it is always a deliberate choice. */
 @Composable
-fun DiscardCheckDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+fun DiscardCheckDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit, editing: Boolean = false) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
-        title = { Text("Discard this check?") },
-        text = { Text("Items and mates you added will be lost.") },
+        title = { Text(if (editing) "Discard your changes?" else "Discard this check?") },
+        text = { Text(if (editing) "The saved check stays as it was." else "Items and mates you added will be lost.") },
         confirmButton = {
             TextButton(onClick = onDiscard) { Text("Discard", color = MaterialTheme.colorScheme.error) }
         },
