@@ -6,7 +6,21 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
 
-@Serializable data object SettingsRoute
+// Profile (replaces Settings, PROF-2)
+@Serializable data object ProfileRoute
+
+@Serializable data object EditProfileRoute
+
+@Serializable data object ChangePasswordRoute
+
+@Serializable data object MessageTemplateRoute
+
+@Serializable data object FriendsRoute
+
+// Signed out (AUTH-4)
+@Serializable data object LoginRoute
+
+@Serializable data object RegisterRoute
 
 @Serializable data class ReceiptRoute(val id: Long)
 

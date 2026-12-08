@@ -18,7 +18,8 @@ data class PaymentRequest(
     val currency: String,
     /** e.g. ["Pizza", "½ Wine"] */
     val itemLabels: List<String>,
-    val link: String,
+    /** Revolut link, or null when the user has no Revtag (it's optional). */
+    val link: String?,
 )
 
 /**
@@ -26,13 +27,16 @@ data class PaymentRequest(
  *
  * Placeholders: {name} {merchant} {date} {amount} {currency} {items} {link}
  * Unknown placeholders are left as they are. If the template has no {link},
- * the link is appended so the message is always payable.
+ * the link is appended so the message is always payable. Without a Revtag there is
+ * no link: the sentence that holds {link} is dropped cleanly (PAY-2).
  */
 object PaymentMessageBuilder {
 
     private val DATE_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
     fun build(template: String, request: PaymentRequest, zone: ZoneId = ZoneId.systemDefault()): String {
+        val link = request.link
+        val source = if (link == null) removeLinkSentences(template) else template
         val date = DATE_FORMAT.format(Instant.ofEpochMilli(request.dateMillis).atZone(zone))
         val values = mapOf(
             "{name}" to request.mateName,
@@ -41,16 +45,36 @@ object PaymentMessageBuilder {
             "{amount}" to Money.format(request.amountMinor),
             "{currency}" to request.currency,
             "{items}" to request.itemLabels.joinToString(", ").ifEmpty { "your share" },
-            "{link}" to request.link,
+            "{link}" to (link ?: ""),
         )
         // Single pass so a value that happens to contain "{...}" is never substituted again.
-        val filled = PLACEHOLDER.replace(template) { match -> values[match.value] ?: match.value }
-        return if ("{link}" in template) filled else "$filled\n${request.link}"
+        val filled = PLACEHOLDER.replace(source) { match -> values[match.value] ?: match.value }
+        return if (link == null || "{link}" in template) filled else "$filled\n$link"
     }
 
     /**
+     * Removes the sentence containing each {link} ("Tap to pay me on Revolut: {link}"),
+     * and the whole line when nothing else is left on it. Works on the template, so dots
+     * inside amounts or names can't confuse it.
+     */
+    internal fun removeLinkSentences(template: String): String =
+        template.lines().mapNotNull { line ->
+            var out = line
+            while ("{link}" in out) {
+                val at = out.indexOf("{link}")
+                val start = SENTENCE_END.findAll(out.substring(0, at)).lastOrNull()?.range?.last?.plus(1) ?: 0
+                var end = at + "{link}".length
+                while (end < out.length && out[end] in ".!?") end++
+                out = (out.substring(0, start).trimEnd() + " " + out.substring(end).trimStart()).trim()
+            }
+            out.ifBlank { null }
+        }.joinToString("\n")
+
+    private val SENTENCE_END = Regex("[.!?](\\s|$)")
+
+    /**
      * Builds the request for one mate, or null when there is nothing to ask for
-     * (the payer, a zero amount, or no valid revtag set yet).
+     * (the payer or a zero amount). Without a valid Revtag the request has no link.
      */
     fun requestFor(
         draft: ReceiptDraft,
@@ -59,7 +83,7 @@ object PaymentMessageBuilder {
         revtag: String,
     ): PaymentRequest? {
         if (mate.isPayer || share.totalMinor <= 0) return null
-        val link = RevolutLinkBuilder.buildOrNull(revtag, draft.currency, share.totalMinor) ?: return null
+        val link = RevolutLinkBuilder.buildOrNull(revtag, draft.currency, share.totalMinor)
         return PaymentRequest(
             mateName = mate.displayName.trim(),
             merchant = draft.merchantName.trim().ifEmpty { "dinner" },
@@ -81,7 +105,9 @@ object PaymentMessageBuilder {
         if (senderName.isNotBlank()) append(" ${senderName.trim()}")
         appendLine(":")
         requests.forEach { r ->
-            appendLine("• ${r.mateName}: ${Money.format(r.amountMinor, r.currency)} → ${r.link}")
+            append("• ${r.mateName}: ${Money.format(r.amountMinor, r.currency)}")
+            if (r.link != null) append(" → ${r.link}")
+            appendLine()
         }
         append("— sent with CheckMate")
     }

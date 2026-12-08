@@ -15,7 +15,12 @@ import com.checkmate.data.db.relation.ReceiptWithDetails
 import com.checkmate.domain.model.MateShare
 import com.checkmate.domain.model.ReceiptDraft
 import com.checkmate.util.Clock
+import com.checkmate.data.session.Session
+import com.checkmate.data.session.requireUserId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.io.File
 import javax.inject.Inject
@@ -28,16 +33,25 @@ class ReceiptRepository @Inject constructor(
     private val itemDao: ItemDao,
     private val mateDao: MateDao,
     private val contacts: ContactRepository,
+    private val session: Session,
     private val clock: Clock,
 ) {
-    fun observeHistory(query: String = ""): Flow<List<ReceiptSummary>> =
-        receiptDao.observeSummaries(query.trim())
+    /** The signed-in user's checks, newest first. Empty when signed out. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeHistory(query: String = ""): Flow<List<ReceiptSummary>> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else receiptDao.observeSummaries(id, query.trim())
+    }
 
-    /** Items come back in receipt order; the payer is listed first. */
-    fun observeReceipt(id: Long): Flow<ReceiptWithDetails?> =
-        receiptDao.observeById(id).map { it?.sorted() }
+    /** Items come back in receipt order; the payer is listed first. Null if not this user's check. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeReceipt(id: Long): Flow<ReceiptWithDetails?> = session.userId.flatMapLatest { userId ->
+        if (userId == null) flowOf(null) else receiptDao.observeById(userId, id).map { it?.sorted() }
+    }
 
-    fun observeOutstanding(): Flow<List<CurrencyTotal>> = receiptDao.observeOutstandingByCurrency()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeOutstanding(): Flow<List<CurrencyTotal>> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else receiptDao.observeOutstandingByCurrency(id)
+    }
 
     /**
      * Saves a finished draft and its computed [shares] in ONE transaction:
@@ -51,10 +65,12 @@ class ReceiptRepository @Inject constructor(
         validate(draft, shares)
         val sharesByMate = shares.associateBy { it.mateKey }
         val now = clock.now()
+        val userId = session.requireUserId()
 
         return db.withTransaction {
             val receiptId = receiptDao.insert(
                 ReceiptEntity(
+                    userId = userId,
                     merchantName = draft.merchantName.trim().ifEmpty { "Unknown" },
                     receiptDate = draft.receiptDate,
                     createdAt = now,
@@ -125,8 +141,9 @@ class ReceiptRepository @Inject constructor(
 
     /** Deletes the receipt (cascading to items/mates/assignments) and its photo. */
     suspend fun deleteReceipt(id: Long): Boolean {
-        val imagePath = receiptDao.getImagePath(id)
-        val deleted = receiptDao.deleteById(id) > 0
+        val userId = session.requireUserId()
+        val imagePath = receiptDao.getImagePath(userId, id)
+        val deleted = receiptDao.deleteById(userId, id) > 0
         if (deleted) imagePath?.let { File(it).delete() }
         return deleted
     }

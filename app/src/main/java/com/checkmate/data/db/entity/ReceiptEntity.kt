@@ -2,19 +2,30 @@ package com.checkmate.data.db.entity
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * One scanned (or manually entered) bill.
+ * One scanned (or manually entered) bill, owned by one user.
  * All money columns are Long minor units (bani/cents) — never floating point.
  */
 @Entity(
     tableName = "receipts",
-    indices = [Index("receipt_date")],
+    foreignKeys = [
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["user_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("receipt_date"), Index("user_id")],
 )
 data class ReceiptEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Owner. NULL only for checks created before accounts existed (claimed by the first account). */
+    @ColumnInfo(name = "user_id") val userId: Long? = null,
     @ColumnInfo(name = "merchant_name") val merchantName: String,
     /** Date printed on the bill, epoch millis. */
     @ColumnInfo(name = "receipt_date") val receiptDate: Long,

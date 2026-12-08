@@ -2,32 +2,45 @@ package com.checkmate.data.repository
 
 import com.checkmate.data.db.dao.SettingsDao
 import com.checkmate.data.db.entity.UserSettingsEntity
+import com.checkmate.data.session.Session
+import com.checkmate.data.session.requireUserId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Reads/writes the single user_settings row (revtag, currency, defaults). */
+/** The signed-in user's preferences (currency, default tip, message template). */
 @Singleton
 class SettingsRepository @Inject constructor(
     private val dao: SettingsDao,
+    private val session: Session,
 ) {
     /** Never emits null: falls back to defaults if the row is somehow missing. */
-    val settings: Flow<UserSettingsEntity> = dao.observe().map { it ?: UserSettingsEntity.DEFAULTS }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val settings: Flow<UserSettingsEntity> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(UserSettingsEntity.DEFAULTS)
+        else dao.observe(id).map { it ?: UserSettingsEntity.DEFAULTS.copy(userId = id) }
+    }
 
-    suspend fun get(): UserSettingsEntity = dao.get() ?: UserSettingsEntity.DEFAULTS
+    suspend fun get(): UserSettingsEntity {
+        val id = session.userId.first() ?: return UserSettingsEntity.DEFAULTS
+        return dao.get(id) ?: UserSettingsEntity.DEFAULTS.copy(userId = id)
+    }
 
     /** Applies [transform] to the current settings, normalises and saves them. */
     suspend fun update(transform: (UserSettingsEntity) -> UserSettingsEntity) {
-        dao.upsert(normalize(transform(get())))
+        val userId = session.requireUserId()
+        val current = dao.get(userId) ?: UserSettingsEntity(userId = userId)
+        dao.upsert(normalize(transform(current)).copy(id = current.id, userId = userId))
     }
 
     companion object {
         fun normalize(s: UserSettingsEntity): UserSettingsEntity = s.copy(
-            id = UserSettingsEntity.SINGLETON_ID,
-            revtag = s.revtag.trim().removePrefix("@").lowercase(),
             currency = s.currency.trim().uppercase(),
-            displayName = s.displayName.trim(),
             defaultTipPercent = s.defaultTipPercent.coerceIn(0.0, 100.0),
             messageTemplate = s.messageTemplate.ifBlank { UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE },
         )

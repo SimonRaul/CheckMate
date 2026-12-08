@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.checkmate.data.db.entity.MateEntity
-import com.checkmate.domain.RevolutLinkBuilder
 import com.checkmate.domain.model.Money
 import com.checkmate.ui.components.DottedRule
 import com.checkmate.ui.components.EmptyState
@@ -119,7 +118,6 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                 val others = details.mates.filter { !it.isPayer }
                 val paidCount = others.count { it.isPaid }
                 val settled = others.isNotEmpty() && paidCount == others.size
-                val revtagSet = RevolutLinkBuilder.isValidRevtag(state.settings.revtag)
                 val progress by animateFloatAsState(
                     targetValue = if (others.isEmpty()) 0f else paidCount.toFloat() / others.size,
                     animationSpec = Motion.standard(),
@@ -165,7 +163,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                         MateRow(
                             mate = mate,
                             currency = currency,
-                            canResend = revtagSet && !mate.isPayer && !mate.isPaid && mate.amountOwedMinor > 0,
+                            canResend = !mate.isPayer && !mate.isPaid && mate.amountOwedMinor > 0,
                             onPaidChange = { viewModel.setPaid(mate.id, it) },
                             onResend = { viewModel.paymentMessage(mate)?.let { ShareUtils.shareText(context, it) } },
                         )

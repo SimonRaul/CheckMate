@@ -1,8 +1,6 @@
 package com.checkmate.data.db
 
-import android.content.ContentValues
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -12,21 +10,25 @@ import com.checkmate.data.db.dao.ItemDao
 import com.checkmate.data.db.dao.MateDao
 import com.checkmate.data.db.dao.ReceiptDao
 import com.checkmate.data.db.dao.SettingsDao
+import com.checkmate.data.db.dao.UserDao
 import com.checkmate.data.db.entity.ContactEntity
 import com.checkmate.data.db.entity.ItemAssignmentEntity
 import com.checkmate.data.db.entity.ItemEntity
 import com.checkmate.data.db.entity.MateEntity
 import com.checkmate.data.db.entity.ReceiptEntity
+import com.checkmate.data.db.entity.UserEntity
 import com.checkmate.data.db.entity.UserSettingsEntity
 
 /**
  * Local SQLite database (Room). Schema JSON is exported to app/schemas/ on every build.
  *
  * receipts 1──* items 1──* item_assignments *──1 mates *──1 receipts
- * contacts 1──* mates (optional), user_settings = single row
+ * users 1──* receipts, contacts, user_settings (each user sees only their own data)
+ * contacts 1──* mates (optional)
  */
 @Database(
     entities = [
+        UserEntity::class,
         ReceiptEntity::class,
         ItemEntity::class,
         MateEntity::class,
@@ -34,7 +36,7 @@ import com.checkmate.data.db.entity.UserSettingsEntity
         ContactEntity::class,
         UserSettingsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class CheckMateDatabase : RoomDatabase() {
@@ -43,6 +45,7 @@ abstract class CheckMateDatabase : RoomDatabase() {
     abstract fun mateDao(): MateDao
     abstract fun contactDao(): ContactDao
     abstract fun settingsDao(): SettingsDao
+    abstract fun userDao(): UserDao
 
     companion object {
         const val NAME = "checkmate.db"
@@ -54,25 +57,11 @@ abstract class CheckMateDatabase : RoomDatabase() {
             } else {
                 Room.databaseBuilder(context, CheckMateDatabase::class.java, NAME)
             }
-            return builder.addCallback(Callbacks).build()
+            return builder.addMigrations(MIGRATION_1_2).addCallback(Callbacks).build()
         }
     }
 
     private object Callbacks : Callback() {
-        /** Seed the single user_settings row with defaults on first creation. */
-        override fun onCreate(db: SupportSQLiteDatabase) {
-            val d = UserSettingsEntity.DEFAULTS
-            val values = ContentValues().apply {
-                put("id", d.id)
-                put("revtag", d.revtag)
-                put("currency", d.currency)
-                put("display_name", d.displayName)
-                put("default_tip_percent", d.defaultTipPercent)
-                put("message_template", d.messageTemplate)
-            }
-            db.insert("user_settings", SQLiteDatabase.CONFLICT_IGNORE, values)
-        }
-
         /** Make sure ON DELETE CASCADE / SET NULL are enforced. */
         override fun onOpen(db: SupportSQLiteDatabase) {
             db.execSQL("PRAGMA foreign_keys = ON")

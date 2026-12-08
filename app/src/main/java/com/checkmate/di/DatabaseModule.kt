@@ -7,6 +7,7 @@ import com.checkmate.data.db.dao.ItemDao
 import com.checkmate.data.db.dao.MateDao
 import com.checkmate.data.db.dao.ReceiptDao
 import com.checkmate.data.db.dao.SettingsDao
+import com.checkmate.data.db.dao.UserDao
 import com.checkmate.util.Clock
 import dagger.Module
 import dagger.Provides
@@ -29,6 +30,7 @@ object DatabaseModule {
     @Provides fun provideMateDao(db: CheckMateDatabase): MateDao = db.mateDao()
     @Provides fun provideContactDao(db: CheckMateDatabase): ContactDao = db.contactDao()
     @Provides fun provideSettingsDao(db: CheckMateDatabase): SettingsDao = db.settingsDao()
+    @Provides fun provideUserDao(db: CheckMateDatabase): UserDao = db.userDao()
 
     @Provides fun provideClock(): Clock = Clock.System
 }

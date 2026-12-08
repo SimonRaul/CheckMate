@@ -14,6 +14,9 @@ import com.checkmate.domain.model.MateShare
 import com.checkmate.domain.model.ReceiptDraft
 import com.checkmate.util.Clock
 import kotlinx.coroutines.flow.first
+import com.checkmate.data.db.entity.UserEntity
+import com.checkmate.testing.InMemorySession
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,13 +37,25 @@ class CheckMateDatabaseTest {
     private lateinit var contacts: ContactRepository
     private lateinit var receipts: ReceiptRepository
     private val clock = Clock { 1_700_000_000_000L }
+    private lateinit var session: InMemorySession
+    private var userId = 0L
 
     @Before
     fun setUp() {
         db = CheckMateDatabase.create(ApplicationProvider.getApplicationContext(), inMemory = true)
-        settings = SettingsRepository(db.settingsDao())
-        contacts = ContactRepository(db.contactDao(), clock)
-        receipts = ReceiptRepository(db, db.receiptDao(), db.itemDao(), db.mateDao(), contacts, clock)
+        // Every check belongs to a user now: sign in a test user first.
+        userId = runBlocking {
+            db.userDao().insert(
+                UserEntity(
+                    firstName = "Bianca", lastName = "Sava", username = "bianca", email = "b@uni.ro",
+                    passwordHash = "x", passwordSalt = "y", createdAt = 0,
+                ),
+            ).also { db.settingsDao().insert(UserSettingsEntity(userId = it)) }
+        }
+        session = InMemorySession(userId)
+        settings = SettingsRepository(db.settingsDao(), session)
+        contacts = ContactRepository(db.contactDao(), session, clock)
+        receipts = ReceiptRepository(db, db.receiptDao(), db.itemDao(), db.mateDao(), contacts, session, clock)
     }
 
     @After
@@ -76,20 +91,21 @@ class CheckMateDatabaseTest {
     // ---- user_settings -----------------------------------------------------
 
     @Test
-    fun settingsAreSeededAsSingleRowWithDefaults() = runTest {
+    fun settingsStartWithDefaultsAsOneRowPerUser() = runTest {
         val s = settings.settings.first()
-        assertEquals(UserSettingsEntity.DEFAULTS, s)
+        assertEquals(userId, s.userId)
         assertEquals("RON", s.currency)
+        assertEquals(10.0, s.defaultTipPercent, 0.0)
+        assertEquals(UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE, s.messageTemplate)
         assertEquals(1L, count("user_settings"))
     }
 
     @Test
     fun settingsUpdateIsNormalisedAndStaysSingleRow() = runTest {
-        settings.update { it.copy(revtag = "  @RaulAl96W4 ", currency = "eur") }
+        settings.update { it.copy(currency = " eur ") }
         settings.update { it.copy(defaultTipPercent = 15.0) }
 
         val s = settings.get()
-        assertEquals("raulal96w4", s.revtag)
         assertEquals("EUR", s.currency)
         assertEquals(15.0, s.defaultTipPercent, 0.0)
         assertEquals(1L, count("user_settings"))

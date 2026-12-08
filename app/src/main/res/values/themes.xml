@@ -1,4 +1,11 @@
 <resources>
     <!-- Window theme only; Compose (MaterialTheme) draws everything else. -->
     <style name="Theme.CheckMate" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Launch theme: splash with the app icon on the brand green until the session is read (AUTH-4). -->
+    <style name="Theme.CheckMate.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.CheckMate</item>
+    </style>
 </resources>

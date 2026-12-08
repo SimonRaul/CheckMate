@@ -14,6 +14,7 @@ import com.checkmate.data.repository.SettingsRepository
 import com.checkmate.domain.PaymentMessageBuilder
 import com.checkmate.ui.navigation.ReceiptRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.checkmate.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,8 @@ data class ReceiptDetailUiState(
     val loading: Boolean = true,
     val receipt: ReceiptWithDetails? = null,
     val settings: UserSettingsEntity = UserSettingsEntity.DEFAULTS,
+    /** From the account; empty when not set (Revtag is optional). */
+    val revtag: String = "",
 )
 
 @HiltViewModel
@@ -34,6 +37,7 @@ class ReceiptDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val receiptRepository: ReceiptRepository,
     settingsRepository: SettingsRepository,
+    authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val receiptId: Long = savedStateHandle.toRoute<ReceiptRoute>().id
@@ -41,7 +45,10 @@ class ReceiptDetailViewModel @Inject constructor(
     val uiState: StateFlow<ReceiptDetailUiState> = combine(
         receiptRepository.observeReceipt(receiptId),
         settingsRepository.settings,
-    ) { receipt, settings -> ReceiptDetailUiState(loading = false, receipt = receipt, settings = settings) }
+        authRepository.currentUser,
+    ) { receipt, settings, user ->
+        ReceiptDetailUiState(loading = false, receipt = receipt, settings = settings, revtag = user?.revtag.orEmpty())
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReceiptDetailUiState())
 
     private val _deleted = MutableStateFlow(false)
@@ -63,7 +70,7 @@ class ReceiptDetailViewModel @Inject constructor(
         val state = uiState.value
         val draft = state.receipt?.toDraft() ?: return null
         val draftMate = draft.mates.firstOrNull { it.key == mate.id.toString() } ?: return null
-        val request = PaymentMessageBuilder.requestFor(draft, draftMate, mate.toShare(), state.settings.revtag) ?: return null
+        val request = PaymentMessageBuilder.requestFor(draft, draftMate, mate.toShare(), state.revtag) ?: return null
         return PaymentMessageBuilder.build(state.settings.messageTemplate, request)
     }
 }

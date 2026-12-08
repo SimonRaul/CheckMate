@@ -5,10 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.checkmate.data.db.relation.CurrencyTotal
 import com.checkmate.data.db.relation.ReceiptSummary
 import com.checkmate.data.repository.ReceiptRepository
-import com.checkmate.data.repository.SettingsRepository
-import com.checkmate.domain.RevolutLinkBuilder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.checkmate.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,13 +21,14 @@ data class HomeUiState(
     val query: String = "",
     val receipts: List<ReceiptSummary> = emptyList(),
     val owedToYou: List<CurrencyTotal> = emptyList(),
-    val revtagSet: Boolean = true,
+    /** Signed-in user's full name, for the profile avatar. */
+    val userName: String = "",
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     receiptRepository: ReceiptRepository,
-    settingsRepository: SettingsRepository,
+    authRepository: AuthRepository,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -38,14 +38,14 @@ class HomeViewModel @Inject constructor(
         query,
         query.flatMapLatest { receiptRepository.observeHistory(it) },
         receiptRepository.observeOutstanding(),
-        settingsRepository.settings,
-    ) { q, receipts, owed, settings ->
+        authRepository.currentUser,
+    ) { q, receipts, owed, user ->
         HomeUiState(
             loading = false,
             query = q,
             receipts = receipts,
             owedToYou = owed,
-            revtagSet = RevolutLinkBuilder.isValidRevtag(settings.revtag),
+            userName = user?.fullName.orEmpty(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 

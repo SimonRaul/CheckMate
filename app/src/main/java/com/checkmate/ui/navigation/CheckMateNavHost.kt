@@ -14,6 +14,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import com.checkmate.ui.auth.LoginScreen
+import com.checkmate.ui.auth.RegisterScreen
 import com.checkmate.ui.detail.ReceiptDetailScreen
 import com.checkmate.ui.home.HomeScreen
 import com.checkmate.ui.newreceipt.AssignScreen
@@ -21,7 +23,11 @@ import com.checkmate.ui.newreceipt.NewReceiptViewModel
 import com.checkmate.ui.newreceipt.ReviewItemsScreen
 import com.checkmate.ui.newreceipt.ScanScreen
 import com.checkmate.ui.newreceipt.SummaryScreen
-import com.checkmate.ui.settings.SettingsScreen
+import com.checkmate.ui.profile.ChangePasswordScreen
+import com.checkmate.ui.profile.EditProfileScreen
+import com.checkmate.ui.profile.FriendsScreen
+import com.checkmate.ui.profile.MessageTemplateScreen
+import com.checkmate.ui.profile.ProfileScreen
 import com.checkmate.ui.theme.Motion
 import com.checkmate.ui.theme.rememberReducedMotion
 
@@ -30,7 +36,9 @@ import com.checkmate.ui.theme.rememberReducedMotion
  *
  * Home ──Scan bill──▶ [Scan → Review → Assign → Summary] ──Save──▶ Receipt detail
  *   ├──receipt row──▶ Receipt detail
- *   └──gear─────────▶ Settings
+ *   └──avatar───────▶ Profile ─▶ Edit profile · Change password · Payment message · Friends
+ *
+ * Shown only when signed in; signed out the app shows [AuthNavHost] instead.
  */
 @Composable
 fun CheckMateNavHost(navController: NavHostController = rememberNavController()) {
@@ -63,12 +71,31 @@ fun CheckMateNavHost(navController: NavHostController = rememberNavController())
                 viewModel = hiltViewModel(),
                 onScanBill = { navController.navigate(NewReceiptGraph) },
                 onOpenReceipt = { id -> navController.navigate(ReceiptRoute(id)) },
-                onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenProfile = { navController.navigate(ProfileRoute) },
             )
         }
 
-        composable<SettingsRoute> {
-            SettingsScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
+        composable<ProfileRoute> {
+            ProfileScreen(
+                viewModel = hiltViewModel(),
+                onBack = { navController.navigateUp() },
+                onEditProfile = { navController.navigate(EditProfileRoute) },
+                onChangePassword = { navController.navigate(ChangePasswordRoute) },
+                onEditMessage = { navController.navigate(MessageTemplateRoute) },
+                onFriends = { navController.navigate(FriendsRoute) },
+            )
+        }
+        composable<EditProfileRoute> {
+            EditProfileScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
+        }
+        composable<ChangePasswordRoute> {
+            ChangePasswordScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
+        }
+        composable<MessageTemplateRoute> {
+            MessageTemplateScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
+        }
+        composable<FriendsRoute> {
+            FriendsScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
         }
 
         composable<ReceiptRoute> {
@@ -101,7 +128,7 @@ fun CheckMateNavHost(navController: NavHostController = rememberNavController())
                 SummaryScreen(
                     viewModel = entry.newReceiptViewModel(navController),
                     onBack = { navController.navigateUp() },
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
+                    onAddRevtag = { navController.navigate(EditProfileRoute) },
                     onSaved = { id ->
                         navController.navigate(ReceiptRoute(id)) {
                             popUpTo<NewReceiptGraph> { inclusive = true }
@@ -118,4 +145,17 @@ fun CheckMateNavHost(navController: NavHostController = rememberNavController())
 private fun NavBackStackEntry.newReceiptViewModel(navController: NavController): NewReceiptViewModel {
     val graphEntry = remember(this) { navController.getBackStackEntry<NewReceiptGraph>() }
     return hiltViewModel(graphEntry)
+}
+
+/** Signed out: Login ⇄ Register (AUTH-4). Signing in swaps this whole graph for the app's. */
+@Composable
+fun AuthNavHost(navController: NavHostController = rememberNavController()) {
+    NavHost(navController = navController, startDestination = LoginRoute) {
+        composable<LoginRoute> {
+            LoginScreen(viewModel = hiltViewModel(), onCreateAccount = { navController.navigate(RegisterRoute) })
+        }
+        composable<RegisterRoute> {
+            RegisterScreen(viewModel = hiltViewModel(), onBack = { navController.navigateUp() })
+        }
+    }
 }

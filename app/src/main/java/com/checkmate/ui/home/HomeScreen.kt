@@ -14,10 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -27,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -37,6 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.checkmate.ui.components.MateAvatar
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,10 +62,9 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onScanBill: () -> Unit,
     onOpenReceipt: (Long) -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenProfile: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showRevtagDialog by remember { mutableStateOf(false) }
     val colors = CheckMateTheme.colors
 
     Scaffold(
@@ -75,15 +74,16 @@ fun HomeScreen(
                 title = { Text("CheckMate", style = MaterialTheme.typography.headlineSmall) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
                 actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                    // PROF-1: the user's avatar opens Profile (48 dp touch target, 32 dp avatar).
+                    IconButton(onClick = onOpenProfile, modifier = Modifier.semantics { contentDescription = "Profile" }) {
+                        MateAvatar(state.userName.ifBlank { "?" }, size = 32.dp, modifier = Modifier.clearAndSetSemantics { })
                     }
                 },
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { if (state.revtagSet) onScanBill() else showRevtagDialog = true },
+                onClick = onScanBill,
                 icon = { Icon(Icons.Filled.CameraAlt, contentDescription = null) },
                 text = { Text("Scan bill") },
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -150,20 +150,6 @@ fun HomeScreen(
         }
     }
 
-    if (showRevtagDialog) {
-        AlertDialog(
-            onDismissRequest = { showRevtagDialog = false },
-            icon = { Icon(Icons.Filled.Payments, contentDescription = null) },
-            title = { Text("Add your Revtag first?") },
-            text = { Text("CheckMate needs your Revolut username to create payment links. You can still scan and split without it.") },
-            confirmButton = {
-                TextButton(onClick = { showRevtagDialog = false; onOpenSettings() }) { Text("Add Revtag") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRevtagDialog = false; onScanBill() }) { Text("Scan anyway") }
-            },
-        )
-    }
 }
 
 /** The hero: what your mates still owe you, printed like the top of a check. */

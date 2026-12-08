@@ -6,6 +6,7 @@ import com.checkmate.domain.model.DraftMate
 import com.checkmate.domain.model.MateShare
 import com.checkmate.domain.model.ReceiptDraft
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,10 +70,52 @@ class PaymentMessageBuilderTest {
     }
 
     @Test
-    fun noRequestForPayerZeroAmountOrMissingRevtag() {
+    fun noRequestForPayerOrZeroAmount() {
         assertNull(PaymentMessageBuilder.requestFor(draft, me, MateShare("me", 1000, 100), "raulal96w4"))
         assertNull(PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 0, 0), "raulal96w4"))
-        assertNull(PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 1000, 0), ""))
+    }
+
+    // ---- PAY-2: Revtag is optional ------------------------------------------------
+
+    @Test
+    fun withoutRevtagTheRequestHasNoLink() {
+        val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 1000, 0), "")!!
+        assertNull(request.link)
+    }
+
+    @Test
+    fun defaultTemplateWithoutRevtagDropsTheLinkSentenceCleanly() {
+        val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 5500, 550), "")!!
+        val message = PaymentMessageBuilder.build(UserSettingsEntity.DEFAULT_MESSAGE_TEMPLATE, request, utc)
+        assertEquals(
+            "Hey Ana! 🧾 Your share from Trattoria (11 Nov 2026) is 60.50 RON (Pizza, ½ Wine).\n" +
+                "— sent with CheckMate",
+            message,
+        )
+        assertFalse(message.contains("Revolut"))
+        assertFalse(message.contains("{link}"))
+    }
+
+    @Test
+    fun customTemplatesWithoutRevtag() {
+        val request = PaymentMessageBuilder.requestFor(draft, ana, MateShare("ana", 1000, 0), "")!!
+        // Link on its own line: the line goes.
+        assertEquals("Pay me {amount} pls".replace("{amount}", "10.00"),
+            PaymentMessageBuilder.build("Pay me {amount} pls\nRevolut: {link}", request, utc))
+        // No {link} in the template: nothing is appended.
+        assertEquals("Hi Ana, 10.00 RON", PaymentMessageBuilder.build("Hi {name}, {amount} {currency}", request, utc))
+        // Link mid-paragraph: only its sentence goes.
+        assertEquals("Hi Ana! Thanks.", PaymentMessageBuilder.build("Hi {name}! Pay here {link}. Thanks.", request, utc))
+    }
+
+    @Test
+    fun groupMessageWithoutRevtagListsAmountsOnly() {
+        val requests = listOf(ana, bob).mapNotNull {
+            PaymentMessageBuilder.requestFor(draft, it, MateShare(it.key, 1000, 0), "")
+        }
+        val message = PaymentMessageBuilder.buildGroupMessage("Trattoria", requests)
+        assertTrue(message.contains("• Ana: 10.00 RON\n"))
+        assertFalse(message.contains("→"))
     }
 
     @Test
@@ -93,7 +136,7 @@ class PaymentMessageBuilderTest {
         val split = SplitCalculator.calculate(withTip)
         val amounts = withTip.mates.mapNotNull { mate ->
             PaymentMessageBuilder.requestFor(withTip, mate, split.shareFor(mate.key)!!, "raulal96w4")
-        }.map { it.link.substringAfter("amount=").toLong() }
+        }.map { it.link!!.substringAfter("amount=").toLong() }
 
         val payerTotal = split.shareFor("me")!!.totalMinor
         assertEquals(withTip.totalMinor - payerTotal, amounts.sum())

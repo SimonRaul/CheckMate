@@ -1,6 +1,11 @@
 package com.checkmate.ui.newreceipt
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.Close
+import com.checkmate.domain.TipPresets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -68,7 +73,7 @@ import com.checkmate.ui.theme.MoneyType
 import com.checkmate.util.ShareUtils
 import kotlinx.coroutines.launch
 
-private val TIP_PRESETS = listOf(0.0, 5.0, 10.0, 15.0)
+private val TIP_PRESETS = TipPresets.PERCENTS
 
 /** Screen 5: tip, one printed check per mate, Revolut requests, Save. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,7 +81,7 @@ private val TIP_PRESETS = listOf(0.0, 5.0, 10.0, 15.0)
 fun SummaryScreen(
     viewModel: NewReceiptViewModel,
     onBack: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onAddRevtag: () -> Unit,
     onSaved: (Long) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -121,7 +126,7 @@ fun SummaryScreen(
                 ) {
                     OutlinedButton(
                         onClick = { share(viewModel.groupMessage()) },
-                        enabled = state.revtagSet,
+                        enabled = state.draft.mates.any { !it.isPayer && (state.split.shareFor(it.key)?.totalMinor ?: 0) > 0 },
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -179,17 +184,20 @@ fun SummaryScreen(
                 }
             }
 
-            if (!state.revtagSet) {
+            if (state.showRevtagHint) {
                 item(key = "revtag") {
                     Surface(color = colors.owedContainer, contentColor = colors.onOwedContainer, shape = MaterialTheme.shapes.medium) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Payments, contentDescription = null)
                             Text(
-                                "Add your Revtag to send Revolut payment links.",
+                                "Add your Revtag in Profile to include a one-tap Revolut link.",
                                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            TextButton(onClick = onOpenSettings) { Text("Add") }
+                            TextButton(onClick = onAddRevtag) { Text("Add") }
+                            IconButton(onClick = viewModel::dismissRevtagHint) {
+                                Icon(Icons.Filled.Close, contentDescription = "Dismiss Revtag tip")
+                            }
                         }
                     }
                 }
@@ -203,7 +211,7 @@ fun SummaryScreen(
                     draft = draft,
                     mate = mate,
                     share = share,
-                    canRequest = state.revtagSet && !mate.isPayer && share.totalMinor > 0,
+                    canRequest = !mate.isPayer && share.totalMinor > 0,
                     onRequest = { share(viewModel.paymentMessage(mate.key)) },
                     onCopy = {
                         viewModel.paymentMessage(mate.key)?.let {
@@ -219,14 +227,20 @@ fun SummaryScreen(
     if (showCustomTip) {
         CustomTipDialog(
             currentMinor = draft.tipMinor,
+            currentPercent = draft.tipPercent,
             currency = draft.currency,
-            onConfirm = {
+            onPercent = {
+                viewModel.setTipPercent(it)
+                showCustomTip = false
+            },
+            onFixed = {
                 viewModel.setTipFixed(it)
                 showCustomTip = false
             },
             onDismiss = { showCustomTip = false },
         )
     }
+
 }
 
 /** One mate's own printed check: their lines, their tip, their total, and the request. */
@@ -287,14 +301,61 @@ private fun MateCheck(
 private fun linesFor(draft: ReceiptDraft, mateKey: String): List<Pair<String, Long>> =
     PaymentMessageBuilder.itemLabelsFor(draft, mateKey).zip(SplitCalculator.itemSharesFor(draft, mateKey))
 
+/** "Other" tip: either a percentage of the items or a fixed amount (FIX-5). */
 @Composable
-private fun CustomTipDialog(currentMinor: Long, currency: String, onConfirm: (Long) -> Unit, onDismiss: () -> Unit) {
-    var value by remember { mutableLongStateOf(currentMinor) }
+private fun CustomTipDialog(
+    currentMinor: Long,
+    currentPercent: Double?,
+    currency: String,
+    onPercent: (Double) -> Unit,
+    onFixed: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var byPercent by remember { mutableStateOf(currentPercent != null) }
+    var amount by remember { mutableLongStateOf(currentMinor) }
+    var percentText by remember { mutableStateOf(currentPercent?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "") }
+    val percent = percentText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tip amount") },
-        text = { MoneyField(valueMinor = currentMinor, onValueChange = { value = it }, label = "Tip", suffix = currency) },
-        confirmButton = { TextButton(onClick = { onConfirm(value) }) { Text("Set tip") } },
+        title = { Text("Tip") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = byPercent,
+                        onClick = { byPercent = true },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        label = { Text("Percent") },
+                    )
+                    SegmentedButton(
+                        selected = !byPercent,
+                        onClick = { byPercent = false },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        label = { Text("Amount") },
+                    )
+                }
+                if (byPercent) {
+                    OutlinedTextField(
+                        value = percentText,
+                        onValueChange = { percentText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5) },
+                        label = { Text("Tip") },
+                        suffix = { Text("%") },
+                        isError = percentText.isNotEmpty() && percent == null,
+                        supportingText = { Text("Between 0 and 100") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
+                } else {
+                    MoneyField(valueMinor = currentMinor, onValueChange = { amount = it }, label = "Tip", suffix = currency)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { if (byPercent) percent?.let(onPercent) else onFixed(amount) },
+                enabled = !byPercent || percent != null,
+            ) { Text("Set tip") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

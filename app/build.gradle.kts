@@ -83,6 +83,9 @@ android {
     }
 }
 
+// Room schema JSON is also an androidTest asset, so MigrationTestHelper can build old versions.
+android.sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+
 ksp {
     // Room exports the schema as JSON (documents the database for the lab report).
     arg("room.schemaLocation", "$projectDir/schemas")
@@ -112,6 +115,10 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+
+    // Session (signed-in user) and small UI preferences
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.core.splashscreen)
 
     // Hilt (dependency injection)
     implementation(libs.hilt.android)

@@ -7,7 +7,9 @@ import com.checkmate.config.GeminiConfig
 import com.checkmate.data.db.entity.ContactEntity
 import com.checkmate.data.db.entity.UserSettingsEntity
 import com.checkmate.data.remote.GeminiReceiptParser
+import com.checkmate.data.repository.AuthRepository
 import com.checkmate.data.repository.ContactRepository
+import com.checkmate.data.session.AppPreferences
 import com.checkmate.data.repository.ReceiptRepository
 import com.checkmate.data.repository.SettingsRepository
 import com.checkmate.domain.PaymentMessageBuilder
@@ -56,12 +58,17 @@ data class NewReceiptUiState(
     val contacts: List<ContactEntity> = emptyList(),
     val saving: Boolean = false,
     val aiConfigured: Boolean = true,
+    /** From the signed-in account; empty when no Revtag is set (it's optional). */
+    val revtag: String = "",
+    val firstName: String = "",
+    val revtagHintDismissed: Boolean = true,
 ) {
     val itemsValid: Boolean
         get() = draft.items.isNotEmpty() && draft.items.all { it.name.isNotBlank() && it.totalPriceMinor >= 0 }
     val hasOtherMates: Boolean get() = draft.mates.any { !it.isPayer }
     val canSave: Boolean get() = itemsValid && hasOtherMates && split.isComplete && !saving
-    val revtagSet: Boolean get() = RevolutLinkBuilder.isValidRevtag(settings.revtag)
+    val revtagSet: Boolean get() = RevolutLinkBuilder.isValidRevtag(revtag)
+    val showRevtagHint: Boolean get() = !revtagSet && !revtagHintDismissed
 
     /** Saved friends who are not in this split yet. */
     val suggestions: List<ContactEntity>
@@ -81,6 +88,8 @@ class NewReceiptViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     contactRepository: ContactRepository,
     private val receiptRepository: ReceiptRepository,
+    authRepository: AuthRepository,
+    private val appPreferences: AppPreferences,
     geminiConfig: GeminiConfig,
 ) : ViewModel() {
 
@@ -108,7 +117,9 @@ class NewReceiptViewModel @Inject constructor(
         combine(draft, warnings, scanState, saving, ::Local),
         settingsRepository.settings,
         contactRepository.recent,
-    ) { local, settings, contacts ->
+        authRepository.currentUser,
+        appPreferences.revtagHintDismissed,
+    ) { local, settings, contacts, user, hintDismissed ->
         NewReceiptUiState(
             draft = local.draft,
             split = SplitCalculator.calculate(local.draft),
@@ -118,6 +129,9 @@ class NewReceiptViewModel @Inject constructor(
             contacts = contacts,
             saving = local.saving,
             aiConfigured = aiConfigured,
+            revtag = user?.revtag.orEmpty(),
+            firstName = user?.firstName.orEmpty(),
+            revtagHintDismissed = hintDismissed,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, NewReceiptUiState(aiConfigured = aiConfigured))
 
@@ -179,7 +193,7 @@ class NewReceiptViewModel @Inject constructor(
     }
 
     private fun startDraft(base: ReceiptDraft, settings: UserSettingsEntity) {
-        val payer = DraftMate(key = PAYER_KEY, displayName = settings.displayName.ifBlank { "You" }, isPayer = true)
+        val payer = DraftMate(key = PAYER_KEY, displayName = "You", isPayer = true)
         // A tip printed on the receipt wins; otherwise use the default percentage.
         val tipPercent = if (base.tipMinor > 0) null else settings.defaultTipPercent
         draft.value = withTip(base.copy(mates = listOf(payer), tipPercent = tipPercent, imagePath = imagePath))
@@ -273,7 +287,7 @@ class NewReceiptViewModel @Inject constructor(
         val state = uiState.value
         val mate = state.draft.mates.firstOrNull { it.key == mateKey } ?: return null
         val share = state.split.shareFor(mateKey) ?: return null
-        val request = PaymentMessageBuilder.requestFor(state.draft, mate, share, state.settings.revtag) ?: return null
+        val request = PaymentMessageBuilder.requestFor(state.draft, mate, share, state.revtag) ?: return null
         return PaymentMessageBuilder.build(state.settings.messageTemplate, request)
     }
 
@@ -282,15 +296,19 @@ class NewReceiptViewModel @Inject constructor(
         val state = uiState.value
         val requests = state.draft.mates.mapNotNull { mate ->
             state.split.shareFor(mate.key)?.let { share ->
-                PaymentMessageBuilder.requestFor(state.draft, mate, share, state.settings.revtag)
+                PaymentMessageBuilder.requestFor(state.draft, mate, share, state.revtag)
             }
         }
         if (requests.isEmpty()) return null
         return PaymentMessageBuilder.buildGroupMessage(
             state.draft.merchantName.ifBlank { "Our bill" },
             requests,
-            state.settings.displayName,
+            state.firstName,
         )
+    }
+
+    fun dismissRevtagHint() {
+        viewModelScope.launch { appPreferences.dismissRevtagHint() }
     }
 
     fun save() {
