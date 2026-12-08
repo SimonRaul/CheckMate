@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A receipt with a check mark, centred in the 72dp safe zone of the adaptive icon. -->
+<!-- Receipt with a check mark, drawn in the 66dp safe zone of a 108dp adaptive icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- receipt body with zig-zag bottom -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M38,30 L70,30 L70,78 L66,75 L62,78 L58,75 L54,78 L50,75 L46,78 L42,75 L38,78 Z" />
+        android:pathData="M36,30 L72,30 L72,78 L68,74 L64,78 L60,74 L56,78 L52,74 L48,78 L44,74 L40,78 L36,74 Z" />
+    <!-- check mark -->
     <path
-        android:strokeColor="#2563EB"
-        android:strokeWidth="4"
+        android:strokeColor="#0F766E"
+        android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M45,54 L51,60 L63,46" />
+        android:fillColor="#00000000"
+        android:pathData="M44,52 L51,59 L64,44" />
 </vector>

@@ -1,5 +1,4 @@
 <resources>
-    <style name="Theme.CheckMate" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/window_background</item>
-    </style>
+    <!-- Window theme only; Compose (MaterialTheme) draws everything else. -->
+    <style name="Theme.CheckMate" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

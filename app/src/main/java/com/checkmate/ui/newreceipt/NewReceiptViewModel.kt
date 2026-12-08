@@ -1,0 +1,337 @@
+package com.checkmate.ui.newreceipt
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.checkmate.config.GeminiConfig
+import com.checkmate.data.db.entity.ContactEntity
+import com.checkmate.data.db.entity.UserSettingsEntity
+import com.checkmate.data.remote.GeminiReceiptParser
+import com.checkmate.data.repository.ContactRepository
+import com.checkmate.data.repository.ReceiptRepository
+import com.checkmate.data.repository.SettingsRepository
+import com.checkmate.domain.PaymentMessageBuilder
+import com.checkmate.domain.RevolutLinkBuilder
+import com.checkmate.domain.SplitCalculator
+import com.checkmate.domain.SplitResult
+import com.checkmate.domain.model.DraftItem
+import com.checkmate.domain.model.DraftMate
+import com.checkmate.domain.model.ReceiptDraft
+import com.checkmate.domain.model.ScanError
+import com.checkmate.domain.model.ScanResult
+import com.checkmate.util.ImageProcessor
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+
+sealed interface ScanState {
+    data object Idle : ScanState
+    data object Processing : ScanState
+    data class Failed(val error: ScanError, val detail: String?) : ScanState
+}
+
+sealed interface NewReceiptEvent {
+    data object OpenReview : NewReceiptEvent
+    data class Saved(val receiptId: Long) : NewReceiptEvent
+    data class Message(val text: String) : NewReceiptEvent
+}
+
+data class NewReceiptUiState(
+    val draft: ReceiptDraft = ReceiptDraft(),
+    val split: SplitResult = SplitCalculator.calculate(ReceiptDraft()),
+    val warnings: List<String> = emptyList(),
+    val scan: ScanState = ScanState.Idle,
+    val settings: UserSettingsEntity = UserSettingsEntity.DEFAULTS,
+    val contacts: List<ContactEntity> = emptyList(),
+    val saving: Boolean = false,
+    val aiConfigured: Boolean = true,
+) {
+    val itemsValid: Boolean
+        get() = draft.items.isNotEmpty() && draft.items.all { it.name.isNotBlank() && it.totalPriceMinor >= 0 }
+    val hasOtherMates: Boolean get() = draft.mates.any { !it.isPayer }
+    val canSave: Boolean get() = itemsValid && hasOtherMates && split.isComplete && !saving
+    val revtagSet: Boolean get() = RevolutLinkBuilder.isValidRevtag(settings.revtag)
+
+    /** Saved friends who are not in this split yet. */
+    val suggestions: List<ContactEntity>
+        get() = contacts.filter { c ->
+            draft.mates.none { it.contactId == c.id || it.displayName.equals(c.name, ignoreCase = true) }
+        }
+}
+
+/**
+ * Holds the in-memory draft for the whole Scan → Review → Assign → Summary flow
+ * (scoped to the nested nav graph). Nothing is written to Room until [save].
+ */
+@HiltViewModel
+class NewReceiptViewModel @Inject constructor(
+    private val parser: GeminiReceiptParser,
+    private val images: ImageProcessor,
+    private val settingsRepository: SettingsRepository,
+    contactRepository: ContactRepository,
+    private val receiptRepository: ReceiptRepository,
+    geminiConfig: GeminiConfig,
+) : ViewModel() {
+
+    private val draft = MutableStateFlow(ReceiptDraft())
+    private val warnings = MutableStateFlow<List<String>>(emptyList())
+    private val scanState = MutableStateFlow<ScanState>(ScanState.Idle)
+    private val saving = MutableStateFlow(false)
+    private val aiConfigured = geminiConfig.isConfigured
+
+    /** Photo of the current draft; deleted if the flow is abandoned. */
+    private var imagePath: String? = null
+    private var saved = false
+
+    private val eventChannel = Channel<NewReceiptEvent>(Channel.BUFFERED)
+    val events: Flow<NewReceiptEvent> = eventChannel.receiveAsFlow()
+
+    private data class Local(
+        val draft: ReceiptDraft,
+        val warnings: List<String>,
+        val scan: ScanState,
+        val saving: Boolean,
+    )
+
+    val uiState: StateFlow<NewReceiptUiState> = combine(
+        combine(draft, warnings, scanState, saving, ::Local),
+        settingsRepository.settings,
+        contactRepository.recent,
+    ) { local, settings, contacts ->
+        NewReceiptUiState(
+            draft = local.draft,
+            split = SplitCalculator.calculate(local.draft),
+            warnings = local.warnings,
+            scan = local.scan,
+            settings = settings,
+            contacts = contacts,
+            saving = local.saving,
+            aiConfigured = aiConfigured,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, NewReceiptUiState(aiConfigured = aiConfigured))
+
+    // ---- Scan ------------------------------------------------------------------
+
+    fun newCaptureFile(): File = images.newCaptureFile()
+
+    fun scanCapture(file: File) = scan(Uri.fromFile(file), deleteAfter = file)
+
+    fun scan(uri: Uri, deleteAfter: File? = null) {
+        if (scanState.value == ScanState.Processing) return
+        scanState.value = ScanState.Processing
+        viewModelScope.launch {
+            val settings = settingsRepository.get()
+            val image = try {
+                images.process(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                scanState.value = ScanState.Failed(ScanError.IMAGE_ERROR, e.message)
+                return@launch
+            } finally {
+                deleteAfter?.delete()
+            }
+            replaceImage(image.file.path)
+
+            when (val result = parser.parse(image.bytes, settings.currency, image.file.path)) {
+                is ScanResult.Success -> {
+                    startDraft(result.draft, settings)
+                    warnings.value = result.warnings
+                    scanState.value = ScanState.Idle
+                    eventChannel.send(NewReceiptEvent.OpenReview)
+                }
+                is ScanResult.Failure -> scanState.value = ScanState.Failed(result.error, result.detail)
+            }
+        }
+    }
+
+    fun onCaptureFailed(message: String?) {
+        scanState.value = ScanState.Failed(ScanError.IMAGE_ERROR, message)
+    }
+
+    fun dismissScanError() {
+        scanState.value = ScanState.Idle
+    }
+
+    /** Start with one empty item (keeps the photo if a scan just failed). */
+    fun startManual() {
+        viewModelScope.launch {
+            val settings = settingsRepository.get()
+            startDraft(
+                ReceiptDraft(currency = settings.currency, items = listOf(DraftItem(name = "", unitPriceMinor = 0))),
+                settings,
+            )
+            warnings.value = emptyList()
+            scanState.value = ScanState.Idle
+            eventChannel.send(NewReceiptEvent.OpenReview)
+        }
+    }
+
+    private fun startDraft(base: ReceiptDraft, settings: UserSettingsEntity) {
+        val payer = DraftMate(key = PAYER_KEY, displayName = settings.displayName.ifBlank { "You" }, isPayer = true)
+        // A tip printed on the receipt wins; otherwise use the default percentage.
+        val tipPercent = if (base.tipMinor > 0) null else settings.defaultTipPercent
+        draft.value = withTip(base.copy(mates = listOf(payer), tipPercent = tipPercent, imagePath = imagePath))
+    }
+
+    private fun replaceImage(path: String) {
+        if (imagePath != path) images.delete(imagePath)
+        imagePath = path
+    }
+
+    // ---- Review ----------------------------------------------------------------
+
+    fun setMerchant(name: String) = edit { it.copy(merchantName = name) }
+
+    fun setDate(millis: Long) = edit { it.copy(receiptDate = millis) }
+
+    fun setCurrency(code: String) = edit { it.copy(currency = code) }
+
+    fun updateItem(key: String, name: String? = null, quantity: Int? = null, unitPriceMinor: Long? = null) = edit { d ->
+        d.copy(
+            items = d.items.map { item ->
+                if (item.key != key) return@map item
+                val qty = (quantity ?: item.quantity).coerceIn(1, 999)
+                val unit = unitPriceMinor ?: item.unitPriceMinor
+                val priceChanged = quantity != null || unitPriceMinor != null
+                item.copy(
+                    name = name ?: item.name,
+                    quantity = qty,
+                    unitPriceMinor = unit,
+                    totalPriceMinor = if (priceChanged) unit * qty else item.totalPriceMinor,
+                )
+            },
+        )
+    }
+
+    fun addItem() = edit { it.copy(items = it.items + DraftItem(name = "", unitPriceMinor = 0)) }
+
+    fun removeItem(key: String) = edit { d -> d.copy(items = d.items.filterNot { it.key == key }) }
+
+    // ---- Assign ----------------------------------------------------------------
+
+    /** @return false if the name is blank or already used. */
+    fun addMate(name: String, contactId: Long? = null): Boolean {
+        val clean = name.trim()
+        if (clean.isEmpty()) return false
+        if (draft.value.mates.any { it.displayName.equals(clean, ignoreCase = true) }) {
+            message("$clean is already in this split")
+            return false
+        }
+        edit { it.copy(mates = it.mates + DraftMate(displayName = clean, contactId = contactId)) }
+        return true
+    }
+
+    fun removeMate(key: String) {
+        if (key == PAYER_KEY) return
+        edit { d ->
+            d.copy(
+                mates = d.mates.filterNot { it.key == key },
+                items = d.items.map { it.copy(assignments = it.assignments - key) },
+            )
+        }
+    }
+
+    fun toggleAssignment(itemKey: String, mateKey: String) = editItem(itemKey) { item ->
+        val updated = if (mateKey in item.assignments) item.assignments - mateKey else item.assignments + (mateKey to 1)
+        item.copy(assignments = updated)
+    }
+
+    /** Assigns the item to everyone, or clears it if everyone already has it. */
+    fun toggleEveryone(itemKey: String) {
+        val everyone = draft.value.mates.map { it.key }.toSet()
+        editItem(itemKey) { item ->
+            if (item.assignments.keys == everyone) item.copy(assignments = emptyMap())
+            else item.copy(assignments = everyone.associateWith { 1 })
+        }
+    }
+
+    fun setShareWeight(itemKey: String, mateKey: String, weight: Int) = editItem(itemKey) { item ->
+        if (mateKey !in item.assignments) item
+        else item.copy(assignments = item.assignments + (mateKey to weight.coerceIn(1, 20)))
+    }
+
+    // ---- Summary ---------------------------------------------------------------
+
+    fun setTipPercent(percent: Double) = edit { it.copy(tipPercent = percent.coerceIn(0.0, 100.0)) }
+
+    fun setTipFixed(minor: Long) = edit { it.copy(tipPercent = null, tipMinor = minor.coerceAtLeast(0)) }
+
+    /** Ready-to-send message for one mate, or null (payer, nothing owed, or no revtag). */
+    fun paymentMessage(mateKey: String): String? {
+        val state = uiState.value
+        val mate = state.draft.mates.firstOrNull { it.key == mateKey } ?: return null
+        val share = state.split.shareFor(mateKey) ?: return null
+        val request = PaymentMessageBuilder.requestFor(state.draft, mate, share, state.settings.revtag) ?: return null
+        return PaymentMessageBuilder.build(state.settings.messageTemplate, request)
+    }
+
+    /** One message listing everyone, for a group chat. */
+    fun groupMessage(): String? {
+        val state = uiState.value
+        val requests = state.draft.mates.mapNotNull { mate ->
+            state.split.shareFor(mate.key)?.let { share ->
+                PaymentMessageBuilder.requestFor(state.draft, mate, share, state.settings.revtag)
+            }
+        }
+        if (requests.isEmpty()) return null
+        return PaymentMessageBuilder.buildGroupMessage(
+            state.draft.merchantName.ifBlank { "Our bill" },
+            requests,
+            state.settings.displayName,
+        )
+    }
+
+    fun save() {
+        val state = uiState.value
+        if (!state.canSave) return
+        saving.value = true
+        viewModelScope.launch {
+            try {
+                val id = receiptRepository.saveReceipt(state.draft, state.split.shares)
+                saved = true
+                eventChannel.send(NewReceiptEvent.Saved(id))
+            } catch (e: IllegalArgumentException) {
+                message(e.message ?: "Couldn't save the receipt")
+            } finally {
+                saving.value = false
+            }
+        }
+    }
+
+    override fun onCleared() {
+        // Flow abandoned before saving: don't leave the photo behind.
+        if (!saved) images.delete(imagePath)
+    }
+
+    // ---- helpers -----------------------------------------------------------------
+
+    /** Every change goes through here so a percentage tip follows the subtotal. */
+    private fun edit(transform: (ReceiptDraft) -> ReceiptDraft) = draft.update { withTip(transform(it)) }
+
+    private fun editItem(key: String, transform: (DraftItem) -> DraftItem) = edit { d ->
+        d.copy(items = d.items.map { if (it.key == key) transform(it) else it })
+    }
+
+    private fun withTip(d: ReceiptDraft): ReceiptDraft =
+        d.tipPercent?.let { d.copy(tipMinor = SplitCalculator.tipFromPercent(d.subtotalMinor, it)) } ?: d
+
+    private fun message(text: String) {
+        eventChannel.trySend(NewReceiptEvent.Message(text))
+    }
+
+    companion object {
+        const val PAYER_KEY = "payer"
+    }
+}

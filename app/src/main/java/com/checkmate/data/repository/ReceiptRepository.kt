@@ -1,0 +1,164 @@
+package com.checkmate.data.repository
+
+import androidx.room.withTransaction
+import com.checkmate.data.db.CheckMateDatabase
+import com.checkmate.data.db.dao.ItemDao
+import com.checkmate.data.db.dao.MateDao
+import com.checkmate.data.db.dao.ReceiptDao
+import com.checkmate.data.db.entity.ItemAssignmentEntity
+import com.checkmate.data.db.entity.ItemEntity
+import com.checkmate.data.db.entity.MateEntity
+import com.checkmate.data.db.entity.ReceiptEntity
+import com.checkmate.data.db.relation.CurrencyTotal
+import com.checkmate.data.db.relation.ReceiptSummary
+import com.checkmate.data.db.relation.ReceiptWithDetails
+import com.checkmate.domain.model.MateShare
+import com.checkmate.domain.model.ReceiptDraft
+import com.checkmate.util.Clock
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class ReceiptRepository @Inject constructor(
+    private val db: CheckMateDatabase,
+    private val receiptDao: ReceiptDao,
+    private val itemDao: ItemDao,
+    private val mateDao: MateDao,
+    private val contacts: ContactRepository,
+    private val clock: Clock,
+) {
+    fun observeHistory(query: String = ""): Flow<List<ReceiptSummary>> =
+        receiptDao.observeSummaries(query.trim())
+
+    /** Items come back in receipt order; the payer is listed first. */
+    fun observeReceipt(id: Long): Flow<ReceiptWithDetails?> =
+        receiptDao.observeById(id).map { it?.sorted() }
+
+    fun observeOutstanding(): Flow<List<CurrencyTotal>> = receiptDao.observeOutstandingByCurrency()
+
+    /**
+     * Saves a finished draft and its computed [shares] in ONE transaction:
+     * receipt → items → mates (+ contacts) → item_assignments.
+     * Either everything is written or nothing is.
+     *
+     * @return the new receipt id
+     * @throws IllegalArgumentException if the draft is inconsistent
+     */
+    suspend fun saveReceipt(draft: ReceiptDraft, shares: List<MateShare>): Long {
+        validate(draft, shares)
+        val sharesByMate = shares.associateBy { it.mateKey }
+        val now = clock.now()
+
+        return db.withTransaction {
+            val receiptId = receiptDao.insert(
+                ReceiptEntity(
+                    merchantName = draft.merchantName.trim().ifEmpty { "Unknown" },
+                    receiptDate = draft.receiptDate,
+                    createdAt = now,
+                    currency = draft.currency.trim().uppercase(),
+                    subtotalMinor = draft.subtotalMinor,
+                    tipMinor = draft.tipMinor,
+                    tipPercent = draft.tipPercent,
+                    totalMinor = draft.totalMinor,
+                    imagePath = draft.imagePath,
+                    ocrRawJson = draft.ocrRawJson,
+                    note = draft.note?.trim()?.ifEmpty { null },
+                ),
+            )
+
+            val itemIds = itemDao.insertAll(
+                draft.items.mapIndexed { index, item ->
+                    ItemEntity(
+                        receiptId = receiptId,
+                        name = item.name.trim(),
+                        quantity = item.quantity,
+                        unitPriceMinor = item.unitPriceMinor,
+                        totalPriceMinor = item.totalPriceMinor,
+                        position = index,
+                    )
+                },
+            )
+            val itemIdByKey = draft.items.map { it.key }.zip(itemIds).toMap()
+
+            val mateEntities = draft.mates.map { mate ->
+                val share = sharesByMate.getValue(mate.key)
+                val contactId = if (mate.isPayer) null else {
+                    (mate.contactId ?: contacts.findOrCreate(mate.displayName).id)
+                        .also { contacts.markUsed(it) }
+                }
+                MateEntity(
+                    receiptId = receiptId,
+                    contactId = contactId,
+                    displayName = mate.displayName.trim(),
+                    isPayer = mate.isPayer,
+                    subtotalMinor = share.subtotalMinor,
+                    tipShareMinor = share.tipShareMinor,
+                    amountOwedMinor = if (mate.isPayer) 0 else share.totalMinor,
+                    // The payer has nothing to pay back.
+                    isPaid = mate.isPayer,
+                    paidAt = if (mate.isPayer) now else null,
+                )
+            }
+            val mateIds = mateDao.insertAll(mateEntities)
+            val mateIdByKey = draft.mates.map { it.key }.zip(mateIds).toMap()
+
+            itemDao.insertAssignments(
+                draft.items.flatMap { item ->
+                    item.assignments.map { (mateKey, weight) ->
+                        ItemAssignmentEntity(
+                            itemId = itemIdByKey.getValue(item.key),
+                            mateId = mateIdByKey.getValue(mateKey),
+                            shareWeight = weight,
+                        )
+                    }
+                },
+            )
+            receiptId
+        }
+    }
+
+    suspend fun setMatePaid(mateId: Long, paid: Boolean) =
+        mateDao.setPaid(mateId, paid, if (paid) clock.now() else null)
+
+    /** Deletes the receipt (cascading to items/mates/assignments) and its photo. */
+    suspend fun deleteReceipt(id: Long): Boolean {
+        val imagePath = receiptDao.getImagePath(id)
+        val deleted = receiptDao.deleteById(id) > 0
+        if (deleted) imagePath?.let { File(it).delete() }
+        return deleted
+    }
+
+    companion object {
+        fun validate(draft: ReceiptDraft, shares: List<MateShare>) {
+            require(draft.items.isNotEmpty()) { "Receipt has no items" }
+            require(draft.mates.isNotEmpty()) { "Receipt has no mates" }
+            require(draft.mates.count { it.isPayer } <= 1) { "Only one payer is allowed" }
+            require(draft.mates.all { it.displayName.isNotBlank() }) { "Mate names must not be blank" }
+            val names = draft.mates.map { it.displayName.trim().lowercase() }
+            require(names.toSet().size == names.size) { "Mate names must be unique" }
+            require(draft.tipMinor >= 0) { "Tip must not be negative" }
+
+            val mateKeys = draft.mates.map { it.key }.toSet()
+            draft.items.forEach { item ->
+                require(item.name.isNotBlank()) { "Item name must not be blank" }
+                require(item.totalPriceMinor >= 0) { "Item '${item.name}' has a negative price" }
+                require(item.assignments.isNotEmpty()) { "Item '${item.name}' is not assigned" }
+                require(item.assignments.keys.all { it in mateKeys }) { "Item '${item.name}' is assigned to an unknown mate" }
+                require(item.assignments.values.all { it > 0 }) { "Share weights must be positive" }
+            }
+
+            require(shares.map { it.mateKey }.toSet() == mateKeys) { "Every mate needs exactly one share" }
+            require(shares.sumOf { it.totalMinor } == draft.totalMinor) {
+                "Shares (${shares.sumOf { it.totalMinor }}) do not add up to the bill total (${draft.totalMinor})"
+            }
+        }
+
+        private fun ReceiptWithDetails.sorted() = copy(
+            items = items.sortedBy { it.item.position },
+            mates = mates.sortedWith(compareByDescending<MateEntity> { it.isPayer }.thenBy { it.id }),
+        )
+    }
+}
