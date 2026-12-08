@@ -62,7 +62,23 @@ import com.checkmate.util.Dates
 /** Screen 3: check and fix what Gemini read (or type the bill in). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReviewItemsScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () -> Unit) {
+fun ReviewItemsScreen(
+    viewModel: NewReceiptViewModel,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+    onDiscard: () -> Unit,
+) {
+    var confirmDiscard by remember { mutableStateOf(false) }
+    if (confirmDiscard) {
+        DiscardCheckDialog(
+            onDiscard = {
+                confirmDiscard = false
+                viewModel.discard()
+                onDiscard()
+            },
+            onKeepEditing = { confirmDiscard = false },
+        )
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val draft = state.draft
     val snackbar = remember { SnackbarHostState() }
@@ -86,22 +102,23 @@ fun ReviewItemsScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Surface(color = CheckMateTheme.colors.paper, shadowElevation = 8.dp) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Subtotal", style = MaterialTheme.typography.labelMedium)
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("Subtotal", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                         MoneyText(draft.subtotalMinor, draft.currency, style = MoneyType.large)
-                        if (!state.itemsValid) {
-                            Text(
-                                if (draft.items.isEmpty()) "Add at least one item" else "Give every item a name",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
                     }
-                    Button(onClick = onNext, enabled = state.itemsValid) { Text("Next: who had what") }
+                    if (!state.itemsValid) {
+                        Text(
+                            if (draft.items.isEmpty()) "Add at least one item" else "Give every item a name",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    // FIX-10: an explicit way out of the check, next to the way forward.
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(onClick = { confirmDiscard = true }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        Button(onClick = onNext, enabled = state.itemsValid, modifier = Modifier.weight(1f)) { Text("Continue") }
+                    }
                 }
             }
         },

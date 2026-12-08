@@ -54,6 +54,9 @@ class ContactRepository @Inject constructor(
 
     suspend fun update(contact: ContactEntity) = dao.update(contact.copy(name = contact.name.trim()))
 
+    /** Undo for "Save as friend". */
+    suspend fun deleteById(id: Long) = dao.deleteById(session.requireUserId(), id)
+
     /** Past checks keep the mate's name; their contact_id becomes NULL. */
     suspend fun delete(contact: ContactEntity) = dao.delete(contact)
 

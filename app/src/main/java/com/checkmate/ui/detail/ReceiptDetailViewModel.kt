@@ -15,6 +15,10 @@ import com.checkmate.domain.PaymentMessageBuilder
 import com.checkmate.ui.navigation.ReceiptRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.checkmate.data.repository.AuthRepository
+import com.checkmate.data.repository.ContactRepository
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +42,31 @@ class ReceiptDetailViewModel @Inject constructor(
     private val receiptRepository: ReceiptRepository,
     settingsRepository: SettingsRepository,
     authRepository: AuthRepository,
+    private val contacts: ContactRepository,
 ) : ViewModel() {
+
+    /** FRND-2 snackbar: [created] false means linked to an existing friend (nothing to undo). */
+    data class FriendSaved(val name: String, val mateId: Long, val contactId: Long, val created: Boolean)
+
+    private val friendEvents = Channel<FriendSaved>(Channel.BUFFERED)
+    val friendSaved: Flow<FriendSaved> = friendEvents.receiveAsFlow()
+
+    fun saveAsFriend(mate: MateEntity) {
+        if (mate.isPayer || mate.contactId != null) return
+        viewModelScope.launch {
+            val existing = contacts.find(mate.displayName)
+            val contact = existing ?: contacts.findOrCreate(mate.displayName)
+            receiptRepository.linkMateToFriend(mate.id, contact.id)
+            friendEvents.send(FriendSaved(mate.displayName, mate.id, contact.id, created = existing == null))
+        }
+    }
+
+    fun undoSaveFriend(event: FriendSaved) {
+        viewModelScope.launch {
+            receiptRepository.linkMateToFriend(event.mateId, null)
+            if (event.created) contacts.deleteById(event.contactId)
+        }
+    }
 
     private val receiptId: Long = savedStateHandle.toRoute<ReceiptRoute>().id
 

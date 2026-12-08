@@ -34,13 +34,19 @@ Apple's *Designing Fluid Interfaces* motion principles, both translated for Andr
 ## 2. Concept and signature
 
 The idea comes from the restaurant **guest-check pad**: pale green paper, green ruled ink,
-a bill torn off along a perforation. Once everyone has paid, it gets stamped **PAID**.
+a bill torn off along a perforation. Once everyone has paid, the check is settled.
 
 - **Signature element: the slip.** Every card that is "part of the bill" is a `GuestCheck`:
   paper on a darker desk, a monospaced eyebrow (`GUEST CHECK`, `CHECK FOR ANA`), a dotted
   perforation under it and a **saw-tooth torn bottom edge** (`GuestCheckShape`).
-- **One defining moment: the PAID stamp.** When the last mate is marked paid, a rotated
-  green `PAID` stamp lands on the slip with a small physical overshoot.
+- **One defining moment: the settled seal** (UI-1, replaced the rotated PAID stamp, which
+  overlapped content and read as decoration). When the last mate is marked paid, a 56 dp
+  green circle appears on the receipt's status slip and its white check mark **draws itself**
+  (path trim 0 → 1 over 350 ms), settling with a small overshoot and a confirm haptic. The
+  slip then reads "All settled · Paid back on 12 Nov".
+- **Quiet status everywhere else:** on Home a status pill sits in the slip's header row
+  ("✓ Settled" in green, or a neutral "1 of 3 paid"), and paid mates get a small green check
+  badge on their avatar, a struck-through amount and "Paid 12 Nov".
 - **Restraint:** everything else stays quiet. Section titles are muted sans text, and controls
   are standard Material components. All the boldness goes into the slips.
 
@@ -61,7 +67,7 @@ Text needs at least 4.5:1; non-text UI such as input borders needs at least 3:1.
 | `desk` | Screen background | `#E9F0E7` | | `#0E1512` | |
 | `ink` | Primary text | `#17211C` | **15.7:1** | `#E4EDE7` | **13.8:1** |
 | `inkMuted` | Secondary text | `#4A5A51` | **6.9:1** | `#A6B8AD` | **7.9:1** |
-| `checkGreen` | Primary actions, settled, PAID | `#1D6B48` | **6.1:1** | `#7BD6A6` | **9.4:1** |
+| `checkGreen` | Primary actions, settled seal and pill | `#1D6B48` | **6.1:1** | `#7BD6A6` | **9.4:1** |
 | on `checkGreen` | Button text | `#FFFFFF` | **6.5:1** | `#00391F` | **7.5:1** |
 | `owed` | Money still owed to you | `#8F5300` | **5.9:1** | `#F2B45E` | **9.0:1** |
 | `outline` | Input borders (non-text) | `#6B8274` | **3.9:1** | `#7F978A` | **5.3:1** |
@@ -116,7 +122,7 @@ Compose takes damping ratio and stiffness; for a unit mass, `stiffness = (2π / 
 |---|---|---|---|
 | `Motion.standard()` | 1.0 | 0.35 s | Screen transitions, progress bar, photo expand |
 | `Motion.press()` | 1.0 | 0.15 s | Press feedback (scale to 97 %) |
-| `Motion.impact()` | 0.7 | 0.30 s | The PAID stamp landing (the only overshoot in the app) |
+| `Motion.impact()` | 0.7 | 0.30 s | The settled seal landing (the only overshoot in the app) |
 
 - **Feedback on touch-down, not release** (`Modifier.pressable`): cards and slips respond the
   moment a finger lands.
@@ -124,7 +130,7 @@ Compose takes damping ratio and stiffness; for a unit mass, `stiffness = (2π / 
   from wherever it is, with no jump.
 - **Spatial consistency:** a screen enters from the end edge and Back sends it out the same way.
 - **Reduced motion:** when *Remove animations* is on (animator scale 0), slides become 150 ms
-  cross-fades, the press dip is skipped and the stamp simply appears. Motion is never the only
+  cross-fades, the press dip is skipped and the seal simply appears, already drawn. Motion is never the only
   carrier of meaning.
 
 Defined in [`ui/theme/Motion.kt`](../app/src/main/java/com/checkmate/ui/theme/Motion.kt).
@@ -135,7 +141,7 @@ Defined in [`ui/theme/Motion.kt`](../app/src/main/java/com/checkmate/ui/theme/Mo
 
 - [x] Text contrast ≥ 4.5:1 in light and dark (lowest is 5.9:1); input borders ≥ 3:1
 - [x] Touch targets ≥ 48 dp (chips, paid toggle, icon buttons)
-- [x] Status never by colour alone ("Not paid", "2 of 3 paid", PAID stamp has a spoken label)
+- [x] Status never by colour alone ("Not paid", "2 of 3 paid", the settled seal is announced as "All settled")
 - [x] Every icon-only button has a description ("Copy request for Ana", "Delete check")
 - [x] Receipt lines read as one phrase ("Pizza Margherita, 42.50 RON") instead of three fragments
 - [x] Text scales with the system font size (`sp` throughout)
@@ -152,4 +158,4 @@ Verified by `RedesignComponentsTest` (on device) and the contrast measurements a
   adding for a lab app. Bars are solid paper with a soft shadow.
 - **Custom display font:** the system monospace is used for money. A bundled font such as
   IBM Plex Mono would be more refined but adds a dependency and licence file.
-- **Haptics** on "Paid" and on the stamp: a natural next step (`HapticFeedbackType.Confirm`).
+- **Haptics** on each "Paid" toggle (the settled moment already has a confirm haptic).

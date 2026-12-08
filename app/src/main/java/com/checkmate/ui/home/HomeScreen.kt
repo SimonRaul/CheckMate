@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,7 +48,8 @@ import com.checkmate.domain.model.Money
 import com.checkmate.ui.components.EmptyState
 import com.checkmate.ui.components.GuestCheck
 import com.checkmate.ui.components.MoneyText
-import com.checkmate.ui.components.PaidStamp
+import com.checkmate.ui.components.PillTone
+import com.checkmate.ui.components.StatusPill
 import com.checkmate.ui.components.SectionTitle
 import com.checkmate.ui.theme.CheckMateTheme
 import com.checkmate.ui.theme.MoneyType
@@ -172,39 +175,38 @@ private fun OwedSlip(owed: List<CurrencyTotal>) {
 private fun ReceiptSlip(receipt: ReceiptSummary, onClick: () -> Unit) {
     val colors = CheckMateTheme.colors
     val settled = receipt.mateCount > 0 && receipt.paidCount == receipt.mateCount
-    GuestCheck(
-        onClick = onClick,
-        overlay = { PaidStamp(visible = settled) },
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    receipt.merchantName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "${Dates.format(receipt.receiptDate)} · ${receipt.mateCount} ${if (receipt.mateCount == 1) "mate" else "mates"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkMuted,
-                )
+    GuestCheck(onClick = onClick) {
+        // UI-1: status lives in the header row, never on top of the content.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                receipt.merchantName,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (receipt.mateCount > 0) {
+                Spacer(Modifier.width(8.dp))
+                if (settled) StatusPill("Settled", PillTone.Settled)
+                else StatusPill("${receipt.paidCount} of ${receipt.mateCount} paid", PillTone.Neutral)
             }
-            if (!settled) MoneyText(receipt.totalMinor, receipt.currency, style = MoneyType.body)
         }
-        if (settled) {
-            MoneyText(receipt.totalMinor, receipt.currency, style = MoneyType.body, color = colors.inkMuted, modifier = Modifier.padding(top = 8.dp))
-        }
-        if (!settled && receipt.mateCount > 0) {
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${receipt.paidCount} of ${receipt.mateCount} paid",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.inkMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                Text("still owed ", style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
+        Text(
+            "${Dates.format(receipt.receiptDate)} · ${receipt.mateCount} ${if (receipt.mateCount == 1) "mate" else "mates"}",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.inkMuted,
+        )
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+            MoneyText(
+                receipt.totalMinor,
+                receipt.currency,
+                style = MoneyType.body,
+                color = if (settled) colors.inkMuted else colors.ink,
+                modifier = Modifier.weight(1f),
+            )
+            if (!settled && receipt.outstandingMinor > 0) {
                 MoneyText(receipt.outstandingMinor, receipt.currency, style = MoneyType.body, color = colors.owed)
+                Text(" still owed", style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
             }
         }
     }

@@ -17,6 +17,12 @@ object Dates {
     fun format(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         DISPLAY.format(Instant.ofEpochMilli(millis).atZone(zone))
 
+    private val SHORT = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+    /** "12 Nov" — for "Paid 12 Nov". */
+    fun formatShort(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+        SHORT.format(Instant.ofEpochMilli(millis).atZone(zone))
+
     /** Material DatePicker works in UTC midnight millis. */
     fun toPickerMillis(localMillis: Long): Long =
         Instant.ofEpochMilli(localMillis).atZone(ZoneId.systemDefault()).toLocalDate()

@@ -115,6 +115,7 @@ fun CheckMateNavHost(navController: NavHostController = rememberNavController())
                     viewModel = entry.newReceiptViewModel(navController),
                     onBack = { navController.navigateUp() },
                     onNext = { navController.navigate(AssignRoute) { launchSingleTop = true } },
+                    onDiscard = { navController.popBackStack<NewReceiptGraph>(inclusive = true) },
                 )
             }
             composable<AssignRoute> { entry ->

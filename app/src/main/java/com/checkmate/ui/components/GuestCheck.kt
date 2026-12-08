@@ -3,7 +3,22 @@ package com.checkmate.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -29,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -185,44 +199,87 @@ fun LeaderRow(
     }
 }
 
-/**
- * The rubber "PAID" stamp, pressed onto a slip when everyone has paid.
- * Lands with a small physical overshoot; with animations off it simply appears.
- */
+enum class PillTone { Settled, Neutral }
+
+/** Small status label that sits in a row and never overlaps content (UI-1). */
 @Composable
-fun BoxScope.PaidStamp(visible: Boolean, modifier: Modifier = Modifier, label: String = "PAID") {
-    val reducedMotion = rememberReducedMotion()
-    val scale = remember { Animatable(if (visible) 1f else 1.6f) }
-    val alpha = remember { Animatable(if (visible) 1f else 0f) }
-    LaunchedEffect(visible) {
-        if (visible) {
-            if (reducedMotion) {
-                scale.snapTo(1f); alpha.animateTo(1f)
-            } else {
-                scale.snapTo(1.6f)
-                alpha.snapTo(0f)
-                alpha.animateTo(1f, Motion.press())
-                scale.animateTo(1f, Motion.impact())
+fun StatusPill(text: String, tone: PillTone, modifier: Modifier = Modifier) {
+    val colors = CheckMateTheme.colors
+    val settled = tone == PillTone.Settled
+    Surface(
+        color = if (settled) MaterialTheme.colorScheme.primaryContainer else colors.desk,
+        contentColor = if (settled) MaterialTheme.colorScheme.onPrimaryContainer else colors.inkMuted,
+        shape = RoundedCornerShape(50),
+        modifier = modifier,
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (settled) {
+                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
             }
-        } else {
-            alpha.animateTo(0f, Motion.standard())
+            Text(text, style = MaterialTheme.typography.labelMedium)
         }
     }
-    if (alpha.value <= 0f && !visible) return
+}
+
+/**
+ * The "settled seal" (UI-1): a green circle whose check mark draws itself when the last
+ * mate pays, then settles with a small physical overshoot. [animateIn] is false when the
+ * check was already settled on opening; with reduced motion it simply appears.
+ */
+@Composable
+fun SettledSeal(animateIn: Boolean, modifier: Modifier = Modifier, size: Dp = 56.dp) {
+    val reducedMotion = rememberReducedMotion()
+    val animate = animateIn && !reducedMotion
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
+    val scale = remember { Animatable(if (animate) 0.6f else 1f) }
+    LaunchedEffect(Unit) {
+        if (animate) {
+            launch { scale.animateTo(1f, Motion.impact()) }
+            progress.animateTo(1f, tween(durationMillis = 350, easing = FastOutSlowInEasing))
+        }
+    }
     val green = CheckMateTheme.colors.checkGreen
-    Text(
-        text = label,
-        style = MoneyType.large.copy(letterSpacing = MoneyType.eyebrow.letterSpacing),
-        color = green,
-        modifier = modifier
-            .align(Alignment.TopEnd)
-            .padding(top = 18.dp, end = 18.dp)
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value * 0.9f }
-            .rotate(-10f)
-            .border(2.5.dp, green, MaterialTheme.shapes.extraSmall)
-            .padding(horizontal = 10.dp, vertical = 2.dp)
-            .semantics { contentDescription = "Everyone has paid" },
-    )
+    val tick = MaterialTheme.colorScheme.onPrimary
+    Canvas(
+        modifier
+            .size(size)
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .semantics { contentDescription = "All settled" },
+    ) {
+        drawCircle(green)
+        val path = Path().apply {
+            moveTo(this@Canvas.size.width * 0.29f, this@Canvas.size.height * 0.52f)
+            lineTo(this@Canvas.size.width * 0.44f, this@Canvas.size.height * 0.67f)
+            lineTo(this@Canvas.size.width * 0.73f, this@Canvas.size.height * 0.37f)
+        }
+        val measure = PathMeasure().apply { setPath(path, false) }
+        val drawn = Path()
+        measure.getSegment(0f, measure.length * progress.value, drawn, true)
+        drawPath(drawn, tick, style = Stroke(width = this@Canvas.size.width * 0.075f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** Avatar with a small green check badge when that mate has paid (UI-1). */
+@Composable
+fun PaidAvatar(name: String, paid: Boolean, modifier: Modifier = Modifier, colorHex: String? = null) {
+    Box(modifier) {
+        if (colorHex != null) MateAvatar(name, colorHex = colorHex) else MateAvatar(name)
+        if (paid) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 3.dp, y = 3.dp)
+                    .size(16.dp)
+                    .background(CheckMateTheme.colors.paper, CircleShape)
+                    .padding(1.5.dp)
+                    .background(CheckMateTheme.colors.checkGreen, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(11.dp))
+            }
+        }
+    }
 }
 
 /**

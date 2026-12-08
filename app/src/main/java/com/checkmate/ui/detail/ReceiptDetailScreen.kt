@@ -39,6 +39,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +73,8 @@ import com.checkmate.ui.components.EmptyState
 import com.checkmate.ui.components.GuestCheck
 import com.checkmate.ui.components.LeaderRow
 import com.checkmate.ui.components.MateAvatar
-import com.checkmate.ui.components.PaidStamp
+import com.checkmate.ui.components.PaidAvatar
+import com.checkmate.ui.components.SettledSeal
 import com.checkmate.ui.components.SectionTitle
 import com.checkmate.ui.theme.CheckMateTheme
 import com.checkmate.ui.theme.MoneyType
@@ -84,6 +96,18 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
 
     LaunchedEffect(deleted) { if (deleted) onBack() }
 
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        viewModel.friendSaved.collect { event ->
+            if (event.created) {
+                val result = snackbar.showSnackbar("${event.name} saved to friends", actionLabel = "Undo")
+                if (result == SnackbarResult.ActionPerformed) viewModel.undoSaveFriend(event)
+            } else {
+                snackbar.showSnackbar("${event.name} is already a friend, so they're linked")
+            }
+        }
+    }
+
     val details = state.receipt
     Scaffold(
         containerColor = colors.desk,
@@ -103,6 +127,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         when {
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -130,30 +155,14 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "status") {
-                        GuestCheck(
-                            eyebrow = "Guest check",
-                            eyebrowTrailing = Dates.format(receipt.receiptDate),
-                            overlay = { PaidStamp(visible = settled) },
-                        ) {
-                            Text("Total", style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
-                            Text(Money.format(receipt.totalMinor, currency), style = MoneyType.hero)
-                            Spacer(Modifier.height(12.dp))
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.extraSmall),
-                                color = colors.checkGreen,
-                                trackColor = colors.rule,
-                                drawStopIndicator = {},
-                            )
-                            Text(
-                                when {
-                                    others.isEmpty() -> "No one to pay you back"
-                                    settled -> "Everyone has paid you back"
-                                    else -> "$paidCount of ${others.size} paid"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkMuted,
-                                modifier = Modifier.padding(top = 6.dp),
+                        GuestCheck(eyebrow = "Guest check", eyebrowTrailing = Dates.format(receipt.receiptDate)) {
+                            SettlementStatus(
+                                totalMinor = receipt.totalMinor,
+                                currency = currency,
+                                paidCount = paidCount,
+                                owingCount = others.size,
+                                paidBackAt = others.mapNotNull { it.paidAt }.maxOrNull(),
+                                progress = progress,
                             )
                         }
                     }
@@ -166,6 +175,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                             canResend = !mate.isPayer && !mate.isPaid && mate.amountOwedMinor > 0,
                             onPaidChange = { viewModel.setPaid(mate.id, it) },
                             onResend = { viewModel.paymentMessage(mate)?.let { ShareUtils.shareText(context, it) } },
+                            onSaveFriend = { viewModel.saveAsFriend(mate) },
                         )
                     }
 
@@ -240,11 +250,13 @@ internal fun MateRow(
     canResend: Boolean,
     onPaidChange: (Boolean) -> Unit,
     onResend: () -> Unit,
+    onSaveFriend: (() -> Unit)? = null,
 ) {
     val colors = CheckMateTheme.colors
+    var menuOpen by remember { mutableStateOf(false) }
     Surface(color = colors.paper, shape = MaterialTheme.shapes.medium, shadowElevation = 1.dp) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            MateAvatar(mate.displayName)
+            PaidAvatar(mate.displayName, paid = mate.isPaid && !mate.isPayer, modifier = Modifier.clearAndSetSemantics { })
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(mate.displayName, style = MaterialTheme.typography.titleMedium)
@@ -257,6 +269,10 @@ internal fun MateRow(
                         color = if (mate.isPaid) colors.inkMuted else colors.owed,
                         textDecoration = if (mate.isPaid) TextDecoration.LineThrough else null,
                     )
+                    // UI-2: when they paid.
+                    mate.paidAt?.takeIf { mate.isPaid }?.let {
+                        Text("Paid ${Dates.formatShort(it)}", style = MaterialTheme.typography.bodySmall, color = colors.checkGreen)
+                    }
                 }
             }
             if (canResend) {
@@ -281,7 +297,85 @@ internal fun MateRow(
                         color = if (mate.isPaid) colors.checkGreen else colors.inkMuted,
                     )
                 }
+                // FRND-2: ⋮ → Save as friend.
+                if (onSaveFriend != null) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "More options for ${mate.displayName}")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            val saved = mate.contactId != null
+                            DropdownMenuItem(
+                                text = { Text(if (saved) "Saved as friend" else "Save as friend") },
+                                leadingIcon = {
+                                    Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = null)
+                                },
+                                enabled = !saved,
+                                onClick = { menuOpen = false; onSaveFriend() },
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+/**
+ * UI-1: the status slip. Not settled: progress bar and "2 of 3 paid". Settled: the seal,
+ * "All settled" and the date the last mate paid. The seal draws itself (with a confirm
+ * haptic) only when the check *becomes* settled while on screen.
+ */
+@Composable
+internal fun SettlementStatus(
+    totalMinor: Long,
+    currency: String,
+    paidCount: Int,
+    owingCount: Int,
+    paidBackAt: Long?,
+    progress: Float,
+) {
+    val colors = CheckMateTheme.colors
+    val settled = owingCount > 0 && paidCount == owingCount
+    val haptics = LocalHapticFeedback.current
+    var previous by remember { mutableStateOf<Boolean?>(null) }
+    val justSettled = previous == false && settled
+    LaunchedEffect(settled) {
+        if (previous == false && settled) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        previous = settled
+    }
+
+    if (settled) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettledSeal(animateIn = justSettled)
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("All settled", style = MaterialTheme.typography.titleLarge, modifier = Modifier.clearAndSetSemantics { })
+                paidBackAt?.let {
+                    Text("Paid back on ${Dates.formatShort(it)}", style = MaterialTheme.typography.bodyMedium, color = colors.inkMuted)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(Money.format(totalMinor, currency), style = MoneyType.large, color = colors.inkMuted)
+    } else {
+        Text("Total", style = MaterialTheme.typography.labelMedium, color = colors.inkMuted)
+        Text(Money.format(totalMinor, currency), style = MoneyType.hero)
+        if (owingCount > 0) {
+            Spacer(Modifier.height(12.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.extraSmall),
+                color = colors.checkGreen,
+                trackColor = colors.rule,
+                drawStopIndicator = {},
+            )
+        }
+        Text(
+            if (owingCount == 0) "No one to pay you back" else "$paidCount of $owingCount paid",
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.inkMuted,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }

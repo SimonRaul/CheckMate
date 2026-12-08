@@ -101,10 +101,9 @@ class ReceiptRepository @Inject constructor(
 
             val mateEntities = draft.mates.map { mate ->
                 val share = sharesByMate.getValue(mate.key)
-                val contactId = if (mate.isPayer) null else {
-                    (mate.contactId ?: contacts.findOrCreate(mate.displayName).id)
-                        .also { contacts.markUsed(it) }
-                }
+                // FRND-1: never create friends here. Only mates picked from saved friends
+                // (or saved on purpose with "Save as friend") are linked to a contact.
+                val contactId = if (mate.isPayer) null else mate.contactId?.also { contacts.markUsed(it) }
                 MateEntity(
                     receiptId = receiptId,
                     contactId = contactId,
@@ -135,6 +134,9 @@ class ReceiptRepository @Inject constructor(
             receiptId
         }
     }
+
+    /** Links (or unlinks, with null) a mate on a saved check to a friend (FRND-2). */
+    suspend fun linkMateToFriend(mateId: Long, contactId: Long?) = mateDao.setContact(mateId, contactId)
 
     suspend fun setMatePaid(mateId: Long, paid: Boolean) =
         mateDao.setPaid(mateId, paid, if (paid) clock.now() else null)

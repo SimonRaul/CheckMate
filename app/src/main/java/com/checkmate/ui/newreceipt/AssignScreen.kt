@@ -54,6 +54,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +91,19 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
     var weightsFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.events.collect { if (it is NewReceiptEvent.Message) snackbar.showSnackbar(it.text) }
+        viewModel.events.collect { event ->
+            when (event) {
+                is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
+                is NewReceiptEvent.FriendSaved ->
+                    if (event.created) {
+                        val result = snackbar.showSnackbar("${event.name} saved to friends", actionLabel = "Undo")
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoSaveFriend(event)
+                    } else {
+                        snackbar.showSnackbar("${event.name} is already a friend, so they're linked")
+                    }
+                else -> Unit
+            }
+        }
     }
 
     val unassigned = state.split.unassignedItemKeys.size
@@ -158,6 +176,18 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                                 },
                             )
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                val saved = mate.contactId != null
+                                DropdownMenuItem(
+                                    text = { Text(if (saved) "Saved as friend" else "Save as friend") },
+                                    leadingIcon = {
+                                        Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = null)
+                                    },
+                                    enabled = !saved,
+                                    onClick = {
+                                        menuOpen = false
+                                        viewModel.saveAsFriend(mate.key)
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Remove ${mate.displayName}") },
                                     leadingIcon = { Icon(Icons.Filled.Close, contentDescription = null) },
@@ -210,7 +240,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
     if (showAddMate) {
         AddMateDialog(
             suggestions = state.suggestions,
-            onAdd = { name, contactId -> if (viewModel.addMate(name, contactId)) showAddMate = false },
+            onAdd = { name, contactId, save -> if (viewModel.addMate(name, contactId, save)) showAddMate = false },
             onDismiss = { showAddMate = false },
         )
     }
@@ -283,10 +313,11 @@ private fun ItemAssignmentCard(
 @Composable
 private fun AddMateDialog(
     suggestions: List<ContactEntity>,
-    onAdd: (String, Long?) -> Unit,
+    onAdd: (String, Long?, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
+    var saveToFriends by remember { mutableStateOf(false) }
     val matches = suggestions.filter { it.name.contains(name.trim(), ignoreCase = true) }.take(6)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -299,11 +330,19 @@ private fun AddMateDialog(
                     label = { Text("Name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onAdd(name, null) }),
+                    keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onAdd(name, null, saveToFriends) }),
                 )
+                // FRND-2: off by default, so nobody becomes a saved friend without asking.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.toggleable(value = saveToFriends, role = Role.Checkbox, onValueChange = { saveToFriends = it }),
+                ) {
+                    Checkbox(checked = saveToFriends, onCheckedChange = null)
+                    Text("Save to friends", modifier = Modifier.padding(start = 8.dp))
+                }
                 if (matches.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        matches.forEach { c -> SuggestionChip(onClick = { onAdd(c.name, c.id) }, label = { Text(c.name) }) }
+                        matches.forEach { c -> SuggestionChip(onClick = { onAdd(c.name, c.id, false) }, label = { Text(c.name) }) }
                     }
                 }
             }
@@ -311,7 +350,7 @@ private fun AddMateDialog(
         confirmButton = {
             TextButton(onClick = {
                 val exact = suggestions.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
-                onAdd(exact?.name ?: name, exact?.id)
+                onAdd(exact?.name ?: name, exact?.id, saveToFriends)
             }, enabled = name.isNotBlank()) { Text("Add") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

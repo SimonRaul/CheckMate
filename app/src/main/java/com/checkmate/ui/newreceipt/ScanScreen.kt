@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +79,7 @@ fun ScanScreen(
             when (event) {
                 NewReceiptEvent.OpenReview -> onOpenReview()
                 is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
-                is NewReceiptEvent.Saved -> Unit
+                is NewReceiptEvent.Saved, is NewReceiptEvent.FriendSaved -> Unit
             }
         }
     }
@@ -99,6 +100,23 @@ fun ScanScreen(
     LaunchedEffect(hasCamera) { if (hasCamera) controller.bindToLifecycle(lifecycleOwner) }
 
     val processing = state.scan == ScanState.Processing
+
+    // FIX-3: ✕ or system Back with items/mates entered asks before throwing them away.
+    var confirmDiscard by remember { mutableStateOf(false) }
+    fun requestClose() {
+        if (state.hasUnsavedWork) confirmDiscard = true else onClose()
+    }
+    BackHandler(enabled = state.hasUnsavedWork) { confirmDiscard = true }
+    if (confirmDiscard) {
+        DiscardCheckDialog(
+            onDiscard = {
+                confirmDiscard = false
+                viewModel.discard()
+                onClose()
+            },
+            onKeepEditing = { confirmDiscard = false },
+        )
+    }
     val canScan = state.aiConfigured && !processing
 
     fun capture() {
@@ -117,7 +135,7 @@ fun ScanScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Scan bill") },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close") } },
+                navigationIcon = { IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, contentDescription = "Close") } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

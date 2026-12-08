@@ -15,8 +15,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.checkmate.data.db.entity.MateEntity
 import com.checkmate.ui.components.GuestCheck
 import com.checkmate.ui.components.LeaderRow
-import com.checkmate.ui.components.PaidStamp
 import com.checkmate.ui.detail.MateRow
+import com.checkmate.ui.detail.SettlementStatus
 import com.checkmate.ui.theme.CheckMateTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -57,17 +57,32 @@ class RedesignComponentsTest {
     }
 
     @Test
-    fun paidStampAppearsOnlyWhenSettled() {
-        var settled by mutableStateOf(false)
+    fun settledIndicatorShowsOnlyWhenEveryoneHasPaid() {
+        var paid by mutableStateOf(1)
         compose.setContent {
             CheckMateTheme {
-                Box { GuestCheck(eyebrow = "Guest check", overlay = { PaidStamp(visible = settled) }) { LeaderRow("Pizza", 4250) } }
+                SettlementStatus(
+                    totalMinor = 12375, currency = "RON", paidCount = paid, owingCount = 2,
+                    paidBackAt = 1_800_000_000_000L, progress = paid / 2f,
+                )
             }
         }
-        compose.onNodeWithContentDescription("Everyone has paid").assertDoesNotExist()
-        settled = true
+        compose.onNodeWithContentDescription("All settled").assertDoesNotExist()
+        compose.onNodeWithText("1 of 2 paid").assertExists()
+        paid = 2
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Everyone has paid").assertExists()
+        compose.onNodeWithContentDescription("All settled").assertExists()
+        compose.onNodeWithText("Paid back on", substring = true).assertExists()
+    }
+
+    @Test
+    fun paidMateShowsWhenTheyPaid() {
+        compose.setContent {
+            CheckMateTheme {
+                MateRow(mate(true).copy(paidAt = 1_800_000_000_000L), "RON", canResend = false, onPaidChange = {}, onResend = {})
+            }
+        }
+        compose.onNodeWithText("Paid ", substring = true).assertExists()
     }
 
     @Test

@@ -49,6 +49,9 @@ interface ContactDao {
     @Update
     suspend fun update(contact: ContactEntity)
 
+    @Query("DELETE FROM contacts WHERE id = :id AND user_id = :userId")
+    suspend fun deleteById(userId: Long, id: Long)
+
     @Delete
     suspend fun delete(contact: ContactEntity)
 }

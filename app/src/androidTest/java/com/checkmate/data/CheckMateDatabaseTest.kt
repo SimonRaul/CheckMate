@@ -134,8 +134,9 @@ class CheckMateDatabaseTest {
         assertEquals(4400L, loaded.mates[1].amountOwedMinor)
         assertEquals(1650L, loaded.mates[2].amountOwedMinor)
 
-        // Non-payer mates were saved as contacts for next time.
-        assertEquals(listOf("Ana", "Bob"), contacts.recent.first().map { it.name }.sorted())
+        // FRND-1: saving a check never creates friends on its own.
+        assertEquals(0L, count("contacts"))
+        assertTrue(loaded.mates.all { it.contactId == null })
     }
 
     @Test
@@ -184,14 +185,18 @@ class CheckMateDatabaseTest {
         assertEquals(0L, count("items"))
         assertEquals(0L, count("mates"))
         assertEquals(0L, count("item_assignments"))
-        assertEquals(2L, count("contacts")) // saved friends survive
+        assertEquals(0L, count("contacts")) // nobody was saved as a friend
         assertFalse(receipts.deleteReceipt(id))
     }
 
     @Test
-    fun deletingContactKeepsMateHistory() = runTest {
-        val id = receipts.saveReceipt(draft, shares)
-        val anaContact = contacts.recent.first().first { it.name == "Ana" }
+    fun mateLinkedToAFriendKeepsLinkAndHistoryAfterFriendIsDeleted() = runTest {
+        // Ana was picked from saved friends (FRND-2), Bob is a one-off mate.
+        val anaContact = contacts.findOrCreate("Ana")
+        val linked = draft.copy(mates = draft.mates.map { if (it.key == "ana") it.copy(contactId = anaContact.id) else it })
+        val id = receipts.saveReceipt(linked, shares)
+        assertEquals(1L, count("contacts"))
+        assertEquals(anaContact.id, receipts.observeReceipt(id).first()!!.mates.first { it.displayName == "Ana" }.contactId)
 
         contacts.delete(anaContact)
 

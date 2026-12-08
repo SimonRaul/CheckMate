@@ -47,6 +47,9 @@ sealed interface NewReceiptEvent {
     data object OpenReview : NewReceiptEvent
     data class Saved(val receiptId: Long) : NewReceiptEvent
     data class Message(val text: String) : NewReceiptEvent
+
+    /** FRND-2. [created] is false when the name matched an existing friend (linked, nothing to undo). */
+    data class FriendSaved(val name: String, val mateKey: String, val contactId: Long, val created: Boolean) : NewReceiptEvent
 }
 
 data class NewReceiptUiState(
@@ -70,6 +73,10 @@ data class NewReceiptUiState(
     val revtagSet: Boolean get() = RevolutLinkBuilder.isValidRevtag(revtag)
     val showRevtagHint: Boolean get() = !revtagSet && !revtagHintDismissed
 
+    /** FIX-3: something the person typed or scanned would be lost by leaving. */
+    val hasUnsavedWork: Boolean
+        get() = draft.items.any { it.name.isNotBlank() || it.totalPriceMinor > 0 } || draft.mates.any { !it.isPayer }
+
     /** Saved friends who are not in this split yet. */
     val suggestions: List<ContactEntity>
         get() = contacts.filter { c ->
@@ -86,7 +93,7 @@ class NewReceiptViewModel @Inject constructor(
     private val parser: GeminiReceiptParser,
     private val images: ImageProcessor,
     private val settingsRepository: SettingsRepository,
-    contactRepository: ContactRepository,
+    private val contactRepository: ContactRepository,
     private val receiptRepository: ReceiptRepository,
     authRepository: AuthRepository,
     private val appPreferences: AppPreferences,
@@ -235,16 +242,49 @@ class NewReceiptViewModel @Inject constructor(
 
     // ---- Assign ----------------------------------------------------------------
 
-    /** @return false if the name is blank or already used. */
-    fun addMate(name: String, contactId: Long? = null): Boolean {
+    /** @return false if the name is blank or already used. [saveToFriends]: FRND-2 checkbox. */
+    fun addMate(name: String, contactId: Long? = null, saveToFriends: Boolean = false): Boolean {
         val clean = name.trim()
         if (clean.isEmpty()) return false
         if (draft.value.mates.any { it.displayName.equals(clean, ignoreCase = true) }) {
             message("$clean is already in this split")
             return false
         }
-        edit { it.copy(mates = it.mates + DraftMate(displayName = clean, contactId = contactId)) }
+        val mate = DraftMate(displayName = clean, contactId = contactId)
+        edit { it.copy(mates = it.mates + mate) }
+        if (saveToFriends && contactId == null) saveAsFriend(mate.key)
         return true
+    }
+
+    /** FRND-2: save a mate as a friend on purpose (links to an existing friend with that name). */
+    fun saveAsFriend(mateKey: String) {
+        val mate = draft.value.mates.firstOrNull { it.key == mateKey && !it.isPayer && it.contactId == null } ?: return
+        viewModelScope.launch {
+            val existing = contactRepository.find(mate.displayName)
+            val contact = existing ?: contactRepository.findOrCreate(mate.displayName)
+            setMateContact(mateKey, contact.id)
+            eventChannel.send(NewReceiptEvent.FriendSaved(mate.displayName, mateKey, contact.id, created = existing == null))
+        }
+    }
+
+    fun undoSaveFriend(event: NewReceiptEvent.FriendSaved) {
+        viewModelScope.launch {
+            if (event.created) contactRepository.deleteById(event.contactId)
+            setMateContact(event.mateKey, null)
+        }
+    }
+
+    private fun setMateContact(mateKey: String, contactId: Long?) = edit { d ->
+        d.copy(mates = d.mates.map { if (it.key == mateKey) it.copy(contactId = contactId) else it })
+    }
+
+    /** FIX-3 / FIX-10: throw the draft away and delete its photo. The screen then leaves the flow. */
+    fun discard() {
+        images.delete(imagePath)
+        imagePath = null
+        draft.value = ReceiptDraft()
+        warnings.value = emptyList()
+        scanState.value = ScanState.Idle
     }
 
     fun removeMate(key: String) {
