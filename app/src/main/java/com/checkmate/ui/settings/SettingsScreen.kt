@@ -1,6 +1,8 @@
 package com.checkmate.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import com.checkmate.ui.theme.CheckMateTheme
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,9 +61,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     LaunchedEffect(saved) { if (saved) onBack() }
 
     Scaffold(
+        containerColor = CheckMateTheme.colors.desk,
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CheckMateTheme.colors.desk),
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },

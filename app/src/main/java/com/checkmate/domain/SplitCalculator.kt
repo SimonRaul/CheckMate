@@ -76,6 +76,21 @@ object SplitCalculator {
     }
 
     /**
+     * This mate's exact share of each item they are on, in item order
+     * (e.g. ⅓ of an 18.00 Limonada → 600). Same allocation as [calculate],
+     * so the values always add up to the mate's subtotal.
+     */
+    fun itemSharesFor(draft: ReceiptDraft, mateKey: String): List<Long> {
+        val index = draft.mates.withIndex().associate { (i, m) -> m.key to i }
+        return draft.items.mapNotNull { item ->
+            val assignees = item.assignments.filter { (key, weight) -> key in index && weight > 0 }
+                .entries.sortedBy { index.getValue(it.key) }
+            val pos = assignees.indexOfFirst { it.key == mateKey }
+            if (pos < 0) null else allocate(item.totalPriceMinor, assignees.map { it.value.toLong() })[pos]
+        }
+    }
+
+    /**
      * Computes every mate's share of [draft]. Works on partial drafts too
      * (unassigned items are reported, not split), so the Assign screen can show
      * live totals.

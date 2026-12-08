@@ -4,11 +4,11 @@
 
 Native Android · Kotlin · Jetpack Compose · Room (SQLite) · Google Gemini · Hilt
 
-| Home | Scan | Review | Request | Detail | Dark mode |
-|---|---|---|---|---|---|
-| ![Home](docs/screenshots/1_home.png) | ![Scan](docs/screenshots/2_scan.png) | ![Review](docs/screenshots/3_review.png) | ![Request](docs/screenshots/5_request.png) | ![Detail](docs/screenshots/6_detail.png) | ![Dark](docs/screenshots/7_dark_review.png) |
+| Home | Scan | Review | Assign |
+|---|---|---|---|
+| ![Home](docs/screenshots/1_home.png) | ![Scan](docs/screenshots/2_scan.png) | ![Review](docs/screenshots/3_review.png) | ![Assign](docs/screenshots/4_assign.png) |
 
-The full architecture, database design and task list are in [PLAN.md](PLAN.md).
+The full architecture, database design and task list are in [PLAN.md](PLAN.md). The visual design ("guest check" palette, type, motion, accessibility review) is documented in [docs/DESIGN.md](docs/DESIGN.md).
 
 ---
 
@@ -180,8 +180,8 @@ erDiagram
 ## 6. Tests
 
 ```bash
-./gradlew testDebugUnitTest             # 73 JVM tests: money, split, Revolut links, messages, OCR mapping, Gemini errors
-./gradlew connectedDebugAndroidTest     # 14 on-device tests: Room schema, cascades, transactions, image processing
+./gradlew testDebugUnitTest             # 74 JVM tests: money, split, Revolut links, messages, OCR mapping, Gemini errors
+./gradlew connectedDebugAndroidTest     # 17 on-device tests: Room schema, cascades, transactions, image processing, UI components
 ```
 
 ### Release build

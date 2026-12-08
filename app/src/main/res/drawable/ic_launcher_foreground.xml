@@ -11,7 +11,7 @@
         android:pathData="M36,30 L72,30 L72,78 L68,74 L64,78 L60,74 L56,78 L52,74 L48,78 L44,74 L40,78 L36,74 Z" />
     <!-- check mark -->
     <path
-        android:strokeColor="#0F766E"
+        android:strokeColor="#1D6B48"
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

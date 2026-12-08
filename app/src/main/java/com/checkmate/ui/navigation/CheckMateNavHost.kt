@@ -1,5 +1,9 @@
 package com.checkmate.ui.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -18,6 +22,8 @@ import com.checkmate.ui.newreceipt.ReviewItemsScreen
 import com.checkmate.ui.newreceipt.ScanScreen
 import com.checkmate.ui.newreceipt.SummaryScreen
 import com.checkmate.ui.settings.SettingsScreen
+import com.checkmate.ui.theme.Motion
+import com.checkmate.ui.theme.rememberReducedMotion
 
 /**
  * App navigation:
@@ -28,7 +34,29 @@ import com.checkmate.ui.settings.SettingsScreen
  */
 @Composable
 fun CheckMateNavHost(navController: NavHostController = rememberNavController()) {
-    NavHost(navController = navController, startDestination = HomeRoute) {
+    val reducedMotion = rememberReducedMotion()
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        // Spatial consistency: forward slides in from the end edge, Back returns it the same way.
+        // Springs (no fixed duration) so a quick Back mid-transition reverses smoothly.
+        enterTransition = {
+            if (reducedMotion) fadeIn(tween(150))
+            else slideIntoContainer(SlideDirection.Start, Motion.standard()) { it / 4 } + fadeIn(Motion.standard())
+        },
+        exitTransition = {
+            if (reducedMotion) fadeOut(tween(150))
+            else slideOutOfContainer(SlideDirection.Start, Motion.standard()) { it / 10 } + fadeOut(Motion.standard())
+        },
+        popEnterTransition = {
+            if (reducedMotion) fadeIn(tween(150))
+            else slideIntoContainer(SlideDirection.End, Motion.standard()) { it / 10 } + fadeIn(Motion.standard())
+        },
+        popExitTransition = {
+            if (reducedMotion) fadeOut(tween(150))
+            else slideOutOfContainer(SlideDirection.End, Motion.standard()) { it / 4 } + fadeOut(Motion.standard())
+        },
+    ) {
 
         composable<HomeRoute> {
             HomeScreen(

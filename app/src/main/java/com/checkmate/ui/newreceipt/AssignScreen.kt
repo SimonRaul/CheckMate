@@ -2,6 +2,15 @@ package com.checkmate.ui.newreceipt
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import com.checkmate.ui.theme.MoneyType
+import com.checkmate.ui.theme.CheckMateTheme
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -81,9 +90,11 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
 
     val unassigned = state.split.unassignedItemKeys.size
     Scaffold(
+        containerColor = CheckMateTheme.colors.desk,
         topBar = {
             TopAppBar(
                 title = { Text("Who had what?") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CheckMateTheme.colors.desk),
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
@@ -91,7 +102,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            Surface(color = CheckMateTheme.colors.paper, shadowElevation = 8.dp) {
                 Row(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -122,24 +133,41 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     draft.mates.forEach { mate ->
                         val total = state.split.shareFor(mate.key)?.subtotalMinor ?: 0L
-                        InputChip(
-                            selected = false,
-                            onClick = {},
-                            label = { Text("${mate.displayName} · ${Money.format(total)}") },
-                            avatar = { MateAvatar(mate.displayName, size = 24.dp) },
-                            trailingIcon = if (mate.isPayer) null else {
-                                {
-                                    // Small icon (not an IconButton) so the chip keeps its normal height.
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = "Remove ${mate.displayName}",
-                                        modifier = Modifier
-                                            .size(InputChipDefaults.IconSize)
-                                            .clickable { viewModel.removeMate(mate.key) },
+                        var menuOpen by remember { mutableStateOf(false) }
+                        // The whole chip (48 dp tall) is the target; removing asks first in a menu,
+                        // instead of an 18 dp "x" that is easy to miss or hit by accident.
+                        Box {
+                            InputChip(
+                                selected = false,
+                                onClick = { if (!mate.isPayer) menuOpen = true },
+                                label = {
+                                    Text(mate.displayName)
+                                    Text(
+                                        "  " + Money.format(total),
+                                        style = MoneyType.body,
+                                        color = CheckMateTheme.colors.inkMuted,
                                     )
-                                }
-                            },
-                        )
+                                },
+                                avatar = { MateAvatar(mate.displayName, size = 24.dp) },
+                                trailingIcon = if (mate.isPayer) null else {
+                                    { Icon(Icons.Filled.MoreVert, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) }
+                                },
+                                modifier = Modifier.semantics {
+                                    contentDescription = "${mate.displayName}, ${Money.format(total)} so far" +
+                                        if (mate.isPayer) "" else ". Double tap for options"
+                                },
+                            )
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Remove ${mate.displayName}") },
+                                    leadingIcon = { Icon(Icons.Filled.Close, contentDescription = null) },
+                                    onClick = {
+                                        menuOpen = false
+                                        viewModel.removeMate(mate.key)
+                                    },
+                                )
+                            }
+                        }
                     }
                     AssistChip(
                         onClick = { showAddMate = true },

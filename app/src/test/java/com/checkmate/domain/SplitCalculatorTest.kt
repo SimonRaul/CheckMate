@@ -157,6 +157,24 @@ class SplitCalculatorTest {
     }
 
     @Test
+    fun itemSharesMatchTheMateSubtotal() {
+        val draft = ReceiptDraft(
+            items = listOf(
+                item("pizza", 4250, "ana" to 1),
+                item("lemonade", 1800, "me" to 1, "ana" to 1, "bob" to 1),
+                item("beer", 1000, "bob" to 2, "ana" to 1),
+            ),
+            mates = listOf(me, ana, bob),
+        )
+        assertEquals(listOf(4250L, 600L, 333L), SplitCalculator.itemSharesFor(draft, "ana"))
+        assertEquals(listOf(600L, 667L), SplitCalculator.itemSharesFor(draft, "bob"))
+        val split = SplitCalculator.calculate(draft)
+        for (mate in draft.mates) {
+            assertEquals(mate.key, split.shareFor(mate.key)!!.subtotalMinor, SplitCalculator.itemSharesFor(draft, mate.key).sum())
+        }
+    }
+
+    @Test
     fun sharesAlwaysAddUpToBillWhenComplete() {
         val random = Random(7)
         val mates = List(5) { DraftMate(key = "m$it", displayName = "M$it") }

@@ -34,8 +34,9 @@ class ContactRepository @Inject constructor(
     suspend fun delete(contact: ContactEntity) = dao.delete(contact)
 
     companion object {
+        // Muted to sit with the "guest check" palette; white initials are >= 6.1:1 on each.
         private val PALETTE = listOf(
-            "#0F766E", "#B45309", "#7C3AED", "#DB2777", "#2563EB", "#059669", "#DC2626", "#4B5563",
+            "#1D6B48", "#8F5300", "#34558A", "#7D3C62", "#5A4A8A", "#2C6A70", "#74492A", "#4A5A51",
         )
 
         /** Stable avatar colour derived from the name. */

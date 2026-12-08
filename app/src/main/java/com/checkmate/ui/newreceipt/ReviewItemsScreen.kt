@@ -1,6 +1,9 @@
 package com.checkmate.ui.newreceipt
 
 import androidx.compose.foundation.layout.Arrangement
+import com.checkmate.ui.theme.MoneyType
+import com.checkmate.ui.theme.CheckMateTheme
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -70,9 +73,11 @@ fun ReviewItemsScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext
     }
 
     Scaffold(
+        containerColor = CheckMateTheme.colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text("Check items") },
+                title = { Text("Check the items") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CheckMateTheme.colors.desk),
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
@@ -80,14 +85,14 @@ fun ReviewItemsScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            Surface(color = CheckMateTheme.colors.paper, shadowElevation = 8.dp) {
                 Row(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("Subtotal", style = MaterialTheme.typography.labelMedium)
-                        MoneyText(draft.subtotalMinor, draft.currency, style = MaterialTheme.typography.titleLarge)
+                        MoneyText(draft.subtotalMinor, draft.currency, style = MoneyType.large)
                         if (!state.itemsValid) {
                             Text(
                                 if (draft.items.isEmpty()) "Add at least one item" else "Give every item a name",
@@ -171,7 +176,10 @@ private fun ItemEditor(
     onUnitPrice: (Long) -> Unit,
     onDelete: () -> Unit,
 ) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor = CheckMateTheme.colors.paper),
+    ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(

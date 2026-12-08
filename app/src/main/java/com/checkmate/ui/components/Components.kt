@@ -42,6 +42,7 @@ import androidx.core.graphics.toColorInt
 import com.checkmate.data.repository.ContactRepository
 import com.checkmate.domain.RevolutLinkBuilder
 import com.checkmate.domain.model.Money
+import com.checkmate.ui.theme.MoneyType
 
 /** Round avatar with the person's initials. */
 @Composable
@@ -71,7 +72,7 @@ fun MoneyText(
     minor: Long,
     currency: String,
     modifier: Modifier = Modifier,
-    style: TextStyle = MaterialTheme.typography.labelLarge,
+    style: TextStyle = MoneyType.body,
     color: Color = Color.Unspecified,
 ) {
     Text(Money.format(minor, currency), modifier = modifier, style = style, color = color)
@@ -81,9 +82,9 @@ fun MoneyText(
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = modifier.padding(top = 8.dp, bottom = 4.dp),
+        modifier = modifier.padding(top = 12.dp, bottom = 2.dp),
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -112,12 +113,13 @@ fun WarningCard(messages: List<String>, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Filled.Warning, contentDescription = null)
+            Icon(Icons.Filled.Warning, contentDescription = "Check this", tint = MaterialTheme.colorScheme.error)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 messages.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }

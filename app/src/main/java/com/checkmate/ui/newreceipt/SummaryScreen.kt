@@ -21,13 +21,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,18 +52,25 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.checkmate.domain.PaymentMessageBuilder
+import com.checkmate.domain.SplitCalculator
 import com.checkmate.domain.model.DraftMate
 import com.checkmate.domain.model.MateShare
+import com.checkmate.domain.model.Money
+import com.checkmate.domain.model.ReceiptDraft
+import com.checkmate.ui.components.DottedRule
+import com.checkmate.ui.components.GuestCheck
+import com.checkmate.ui.components.LeaderRow
 import com.checkmate.ui.components.MateAvatar
 import com.checkmate.ui.components.MoneyField
-import com.checkmate.ui.components.MoneyText
 import com.checkmate.ui.components.SectionTitle
+import com.checkmate.ui.theme.CheckMateTheme
+import com.checkmate.ui.theme.MoneyType
 import com.checkmate.util.ShareUtils
 import kotlinx.coroutines.launch
 
 private val TIP_PRESETS = listOf(0.0, 5.0, 10.0, 15.0)
 
-/** Screen 5: tip, what everyone owes, Revolut payment requests, Save. */
+/** Screen 5: tip, one printed check per mate, Revolut requests, Save. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SummaryScreen(
@@ -82,6 +85,7 @@ fun SummaryScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showCustomTip by remember { mutableStateOf(false) }
+    val colors = CheckMateTheme.colors
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -98,9 +102,11 @@ fun SummaryScreen(
     }
 
     Scaffold(
+        containerColor = colors.desk,
         topBar = {
             TopAppBar(
-                title = { Text("Totals") },
+                title = { Text("Who pays what") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.desk),
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
@@ -108,9 +114,9 @@ fun SummaryScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            Surface(color = colors.paper, shadowElevation = 8.dp) {
                 Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     OutlinedButton(
@@ -118,12 +124,12 @@ fun SummaryScreen(
                         enabled = state.revtagSet,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Groups, contentDescription = null)
+                        Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text("Request all", modifier = Modifier.padding(start = 8.dp))
                     }
                     Button(onClick = viewModel::save, enabled = state.canSave, modifier = Modifier.weight(1f)) {
                         if (state.saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("Save receipt")
+                        else Text("Save check")
                     }
                 }
             }
@@ -134,50 +140,69 @@ fun SummaryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { SectionTitle("Tip") }
-            item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    TIP_PRESETS.forEachIndexed { index, pct ->
+            item(key = "bill") {
+                GuestCheck(eyebrow = "The bill", eyebrowTrailing = draft.merchantName.take(24)) {
+                    LeaderRow("Items", state.split.subtotalMinor)
+                    LeaderRow("Tip", state.split.tipMinor)
+                    DottedRule(Modifier.padding(vertical = 8.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("Total", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(Money.format(state.split.totalMinor, draft.currency), style = MoneyType.large)
+                    }
+                }
+            }
+            item(key = "tip") {
+                Column {
+                    SectionTitle("Tip")
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        TIP_PRESETS.forEachIndexed { index, pct ->
+                            SegmentedButton(
+                                selected = draft.tipPercent == pct,
+                                onClick = { viewModel.setTipPercent(pct) },
+                                shape = SegmentedButtonDefaults.itemShape(index, TIP_PRESETS.size + 1),
+                                label = { Text("${pct.toInt()}%") },
+                            )
+                        }
                         SegmentedButton(
-                            selected = draft.tipPercent == pct,
-                            onClick = { viewModel.setTipPercent(pct) },
-                            shape = SegmentedButtonDefaults.itemShape(index, TIP_PRESETS.size + 1),
-                            label = { Text("${pct.toInt()}%") },
+                            selected = draft.tipPercent !in TIP_PRESETS,
+                            onClick = { showCustomTip = true },
+                            shape = SegmentedButtonDefaults.itemShape(TIP_PRESETS.size, TIP_PRESETS.size + 1),
+                            label = { Text("Other") },
                         )
                     }
-                    SegmentedButton(
-                        selected = draft.tipPercent !in TIP_PRESETS,
-                        onClick = { showCustomTip = true },
-                        shape = SegmentedButtonDefaults.itemShape(TIP_PRESETS.size, TIP_PRESETS.size + 1),
-                        label = { Text("Other") },
+                    Text(
+                        "Split by what each person ordered.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkMuted,
+                        modifier = Modifier.padding(top = 6.dp, start = 4.dp),
                     )
                 }
             }
-            item { TotalsCard(state.split.subtotalMinor, state.split.tipMinor, state.split.totalMinor, draft.currency) }
 
             if (!state.revtagSet) {
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                item(key = "revtag") {
+                    Surface(color = colors.owedContainer, contentColor = colors.onOwedContainer, shape = MaterialTheme.shapes.medium) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Payments, contentDescription = null)
                             Text(
-                                "Set your Revtag to send Revolut payment links.",
+                                "Add your Revtag to send Revolut payment links.",
                                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                                style = MaterialTheme.typography.bodyMedium,
                             )
-                            TextButton(onClick = onOpenSettings) { Text("Settings") }
+                            TextButton(onClick = onOpenSettings) { Text("Add") }
                         }
                     }
                 }
             }
 
-            item { SectionTitle("Who owes what") }
-            items(draft.mates, key = { it.key }) { mate ->
+            // Mates who owe come first; the payer's own part goes last.
+            val ordered = draft.mates.sortedBy { it.isPayer }
+            items(ordered, key = { it.key }) { mate ->
                 val share = state.split.shareFor(mate.key) ?: MateShare(mate.key, 0, 0)
-                MateShareCard(
+                MateCheck(
+                    draft = draft,
                     mate = mate,
                     share = share,
-                    currency = draft.currency,
-                    itemLabels = PaymentMessageBuilder.itemLabelsFor(draft, mate.key),
                     canRequest = state.revtagSet && !mate.isPayer && share.totalMinor > 0,
                     onRequest = { share(viewModel.paymentMessage(mate.key)) },
                     onCopy = {
@@ -204,76 +229,63 @@ fun SummaryScreen(
     }
 }
 
+/** One mate's own printed check: their lines, their tip, their total, and the request. */
 @Composable
-private fun TotalsCard(subtotal: Long, tip: Long, total: Long, currency: String) {
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TotalsRow("Items", subtotal, currency)
-            TotalsRow("Tip", tip, currency)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Total", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                MoneyText(total, currency, style = MaterialTheme.typography.titleLarge)
-            }
-        }
-    }
-}
-
-@Composable
-private fun TotalsRow(label: String, amount: Long, currency: String) {
-    Row {
-        Text(label, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MoneyText(amount, currency)
-    }
-}
-
-@Composable
-private fun MateShareCard(
+private fun MateCheck(
+    draft: ReceiptDraft,
     mate: DraftMate,
     share: MateShare,
-    currency: String,
-    itemLabels: List<String>,
     canRequest: Boolean,
     onRequest: () -> Unit,
     onCopy: () -> Unit,
 ) {
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MateAvatar(mate.displayName)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (mate.isPayer) "${mate.displayName} (paid the bill)" else mate.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        itemLabels.joinToString(", ").ifEmpty { "Nothing" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    MoneyText(share.totalMinor, currency, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "incl. tip ${com.checkmate.domain.model.Money.format(share.tipShareMinor)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+    val colors = CheckMateTheme.colors
+    val lines = remember(draft, mate.key) { linesFor(draft, mate.key) }
+    GuestCheck(eyebrow = if (mate.isPayer) "Your part" else "Check for ${mate.displayName}") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MateAvatar(mate.displayName)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(mate.displayName, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (mate.isPayer) "Paid the bill" else "Owes you",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.inkMuted,
+                )
             }
-            if (canRequest) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onRequest, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
-                        Text("Request via Revolut", modifier = Modifier.padding(start = 8.dp))
-                    }
-                    IconButton(onClick = onCopy) { Icon(Icons.Filled.ContentCopy, contentDescription = "Copy request") }
+            Text(
+                Money.format(share.totalMinor, draft.currency),
+                style = MoneyType.large,
+                color = if (mate.isPayer) colors.inkMuted else colors.owed,
+            )
+        }
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (lines.isEmpty()) {
+                Text("Nothing assigned", style = MoneyType.line, color = colors.inkMuted)
+            }
+            lines.forEach { (label, amount) -> LeaderRow(label, amount) }
+            LeaderRow("Tip", share.tipShareMinor, labelColor = colors.inkMuted, amountColor = colors.inkMuted)
+        }
+        if (canRequest) {
+            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onRequest, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(
+                        "Request ${Money.format(share.totalMinor, draft.currency)}",
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                IconButton(onClick = onCopy) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy request for ${mate.displayName}")
                 }
             }
         }
     }
 }
+
+/** Each line this mate pays for with their exact share, e.g. "⅓ Limonada" → 6.00. */
+private fun linesFor(draft: ReceiptDraft, mateKey: String): List<Pair<String, Long>> =
+    PaymentMessageBuilder.itemLabelsFor(draft, mateKey).zip(SplitCalculator.itemSharesFor(draft, mateKey))
 
 @Composable
 private fun CustomTipDialog(currentMinor: Long, currency: String, onConfirm: (Long) -> Unit, onDismiss: () -> Unit) {
