@@ -42,6 +42,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import com.checkmate.data.db.relation.CurrencyTotal
 import com.checkmate.data.db.relation.ReceiptSummary
 import com.checkmate.domain.model.Money
@@ -69,9 +75,22 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = CheckMateTheme.colors
+    val snackbar = remember { SnackbarHostState() }
+
+    // FIX-4: a check deleted on its detail screen disappears here at once, with Undo.
+    val deleting by viewModel.deleting.collectAsStateWithLifecycle()
+    var announced by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    LaunchedEffect(deleting) {
+        val fresh = deleting.filterNot { it in announced }
+        announced = (announced.filter { it in deleting } + fresh)
+        val id = fresh.lastOrNull() ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar("Check deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(id)
+    }
 
     Scaffold(
         containerColor = colors.desk,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("CheckMate", style = MaterialTheme.typography.headlineSmall) },

@@ -17,6 +17,10 @@ import kotlinx.coroutines.flow.first
 import com.checkmate.data.db.entity.UserEntity
 import com.checkmate.testing.InMemorySession
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import com.checkmate.data.repository.PendingReceiptDeletes
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -238,5 +242,28 @@ class CheckMateDatabaseTest {
     fun unassignedItemIsRejected() = runTest {
         val unassigned = draft.copy(items = draft.items + DraftItem(name = "Water", unitPriceMinor = 500))
         receipts.saveReceipt(unassigned, shares)
+    }
+
+    // ---- FIX-4: deferred delete with Undo --------------------------------------
+
+    @Test
+    fun deferredDeleteHidesAtOnceAndDeletesOnlyWhatWasNotUndone() = runBlocking {
+        val keep = receipts.saveReceipt(draft, shares)
+        val gone = receipts.saveReceipt(draft.copy(merchantName = "Burger Bar"), shares)
+        val pending = PendingReceiptDeletes(receipts, CoroutineScope(Dispatchers.IO), undoWindowMs = 300)
+
+        pending.delete(keep)
+        pending.delete(gone)
+        assertEquals(setOf(keep, gone), pending.ids.value)
+        assertEquals(2L, count("receipts")) // nothing deleted yet
+
+        assertTrue(pending.undo(keep))
+        // The Home banner leaves out the check that is waiting to be deleted.
+        assertEquals(6050L, receipts.observeOutstanding(pending.ids.value).first().single().amountMinor)
+
+        withTimeout(5_000) { pending.ids.first { it.isEmpty() } }
+        assertNotNull(db.receiptDao().getById(userId, keep))
+        assertNull(db.receiptDao().getById(userId, gone))
+        assertFalse(pending.undo(gone)) // too late
     }
 }

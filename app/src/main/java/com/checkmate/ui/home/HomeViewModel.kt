@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.checkmate.data.db.relation.CurrencyTotal
 import com.checkmate.data.db.relation.ReceiptSummary
+import com.checkmate.data.repository.PendingReceiptDeletes
 import com.checkmate.data.repository.ReceiptRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,15 +30,21 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     receiptRepository: ReceiptRepository,
     authRepository: AuthRepository,
+    private val pendingDeletes: PendingReceiptDeletes,
 ) : ViewModel() {
+
+    /** FIX-4: checks deleted in the last few seconds, hidden until Undo or the real delete. */
+    val deleting: StateFlow<Set<Long>> = pendingDeletes.ids
 
     private val query = MutableStateFlow("")
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<HomeUiState> = combine(
         query,
-        query.flatMapLatest { receiptRepository.observeHistory(it) },
-        receiptRepository.observeOutstanding(),
+        combine(query.flatMapLatest { receiptRepository.observeHistory(it) }, pendingDeletes.ids) { receipts, hidden ->
+            receipts.filterNot { it.id in hidden }
+        },
+        pendingDeletes.ids.flatMapLatest { receiptRepository.observeOutstanding(it) },
         authRepository.currentUser,
     ) { q, receipts, owed, user ->
         HomeUiState(
@@ -52,4 +59,6 @@ class HomeViewModel @Inject constructor(
     fun setQuery(text: String) {
         query.value = text
     }
+
+    fun undoDelete(id: Long) = pendingDeletes.undo(id)
 }

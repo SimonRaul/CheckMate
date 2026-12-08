@@ -96,7 +96,7 @@ fun SummaryScreen(
         when (event) {
             is NewReceiptEvent.Saved -> onSaved(event.receiptId)
             is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
-            NewReceiptEvent.OpenReview, is NewReceiptEvent.FriendSaved -> Unit
+            else -> Unit
         }
     }
 

@@ -91,7 +91,6 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var confirmDelete by remember { mutableStateOf(false) }
     var imageExpanded by remember { mutableStateOf(false) }
     val colors = CheckMateTheme.colors
 
@@ -121,7 +120,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                 },
                 actions = {
                     if (details != null) {
-                        IconButton(onClick = { confirmDelete = true }) {
+                        IconButton(onClick = viewModel::delete) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete check")
                         }
                     }
@@ -228,19 +227,6 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
         }
     }
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this check?") },
-            text = { Text("Its items, mates and photo will be removed. Saved mates stay. This can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; viewModel.delete() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
-        )
-    }
 }
 
 @VisibleForTesting

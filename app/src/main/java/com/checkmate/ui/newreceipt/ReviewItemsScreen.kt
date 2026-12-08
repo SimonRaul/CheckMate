@@ -41,6 +41,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,9 +101,23 @@ fun ReviewItemsScreen(
     val draft = state.draft
     val snackbar = remember { SnackbarHostState() }
     var showDatePicker by remember { mutableStateOf(false) }
+    // UI-3: rows are one line each; tapping one edits it in a bottom sheet.
+    var editingKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        // Manual entry starts with one empty row: open it straight away.
+        draft.items.singleOrNull()?.takeIf { it.name.isBlank() && it.totalPriceMinor == 0L }?.let { editingKey = it.key }
+    }
 
     HandleFlowEvents(viewModel, FlowScreen.Review) { event ->
-        if (event is NewReceiptEvent.Message) snackbar.showSnackbar(event.text)
+        when (event) {
+            is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
+            is NewReceiptEvent.ItemRemoved -> {
+                val name = event.item.name.ifBlank { "Item" }
+                val result = snackbar.showSnackbar("$name removed", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                if (result == SnackbarResult.ActionPerformed) viewModel.restoreItem(event)
+            }
+            else -> Unit
+        }
     }
 
     Scaffold(
@@ -130,7 +158,7 @@ fun ReviewItemsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
                 OutlinedTextField(
@@ -156,21 +184,38 @@ fun ReviewItemsScreen(
             if (state.notes.isNotEmpty()) item { InfoCard(state.notes) }
             item { SectionTitle("Items (${draft.items.size})") }
             items(draft.items, key = { it.key }) { item ->
-                ItemEditor(
-                    item = item,
-                    currency = draft.currency,
-                    onName = { viewModel.updateItem(item.key, name = it) },
-                    onQuantity = { viewModel.updateItem(item.key, quantityMilli = it) },
-                    onUnitPrice = { viewModel.updateItem(item.key, unitPriceMinor = it) },
-                    onDelete = { viewModel.removeItem(item.key) },
-                )
+                SwipeToDeleteRow(onDelete = { viewModel.removeItem(item.key) }, modifier = Modifier.animateItem()) {
+                    CompactItemRow(item, onClick = { editingKey = item.key })
+                }
             }
             item {
-                TextButton(onClick = viewModel::addItem) {
+                TextButton(onClick = { editingKey = viewModel.addItem() }) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Text("Add item", modifier = Modifier.padding(start = 8.dp))
                 }
             }
+        }
+    }
+
+    val editing = draft.items.firstOrNull { it.key == editingKey }
+    if (editing != null) {
+        ModalBottomSheet(
+            onDismissRequest = { editingKey = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = CheckMateTheme.colors.paper,
+        ) {
+            ItemEditor(
+                item = editing,
+                currency = draft.currency,
+                onName = { viewModel.updateItem(editing.key, name = it) },
+                onQuantity = { viewModel.updateItem(editing.key, quantityMilli = it) },
+                onUnitPrice = { viewModel.updateItem(editing.key, unitPriceMinor = it) },
+                onDelete = {
+                    editingKey = null
+                    viewModel.removeItem(editing.key)
+                },
+                onDone = { editingKey = null },
+            )
         }
     }
 
@@ -189,6 +234,58 @@ fun ReviewItemsScreen(
     }
 }
 
+/** UI-3: `Pizza Margherita · 1 × 42.50 = 42.50` on one line. */
+@Composable
+private fun CompactItemRow(item: DraftItem, onClick: () -> Unit) {
+    val colors = CheckMateTheme.colors
+    val unnamed = item.name.isBlank()
+    Surface(
+        onClick = onClick,
+        color = colors.paper,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (unnamed) "Unnamed item" else item.name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (unnamed) MaterialTheme.colorScheme.error else colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                " · ${Quantity.format(item.quantityMilli)} × ${Money.format(item.unitPriceMinor)} = ",
+                style = MoneyType.line,
+                color = colors.inkMuted,
+                maxLines = 1,
+            )
+            Text(Money.format(item.totalPriceMinor), style = MoneyType.body, color = colors.ink)
+        }
+    }
+}
+
+/** Swipe left to delete (Undo comes from the snackbar); the bottom sheet has a Delete button too. */
+@Composable
+private fun SwipeToDeleteRow(onDelete: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    SwipeToDismissBox(
+        state = state,
+        modifier = modifier,
+        enableDismissFromStartToEnd = false,
+        onDismiss = { onDelete() },
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, MaterialTheme.shapes.small)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        },
+    ) { content() }
+}
+
 @Composable
 private fun ItemEditor(
     item: DraftItem,
@@ -197,55 +294,59 @@ private fun ItemEditor(
     onQuantity: (Int) -> Unit,
     onUnitPrice: (Long) -> Unit,
     onDelete: () -> Unit,
+    onDone: () -> Unit,
 ) {
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor = CheckMateTheme.colors.paper),
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (item.name.isBlank()) focus.requestFocus() }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).imePadding(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = item.name,
-                    onValueChange = onName,
-                    label = { Text("Item") },
-                    isError = item.name.isBlank(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete ${item.name}") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (Quantity.isWhole(item.quantityMilli)) {
-                    val units = item.quantityMilli / Quantity.ONE
-                    IconButton(onClick = { onQuantity(item.quantityMilli - Quantity.ONE) }, enabled = units > 1) {
-                        Icon(Icons.Filled.Remove, contentDescription = "Fewer")
-                    }
-                    Text("$units×", style = MaterialTheme.typography.titleMedium)
-                    IconButton(onClick = { onQuantity(item.quantityMilli + Quantity.ONE) }) {
-                        Icon(Icons.Filled.Add, contentDescription = "More")
-                    }
-                } else {
-                    // FIX-6: weighed items (0.352 kg) get a text field instead of a ±1 stepper.
-                    QuantityField(item.quantityMilli, onQuantity, resetKey = item.key, modifier = Modifier.width(104.dp))
+        Text("Edit item", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(
+            value = item.name,
+            onValueChange = onName,
+            label = { Text("Item") },
+            isError = item.name.isBlank(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (Quantity.isWhole(item.quantityMilli)) {
+                val units = item.quantityMilli / Quantity.ONE
+                IconButton(onClick = { onQuantity(item.quantityMilli - Quantity.ONE) }, enabled = units > 1) {
+                    Icon(Icons.Filled.Remove, contentDescription = "Fewer")
                 }
-                MoneyField(
-                    valueMinor = item.unitPriceMinor,
-                    onValueChange = onUnitPrice,
-                    label = "Price each",
-                    suffix = currency,
-                    resetKey = item.key,
-                    modifier = Modifier.weight(1f),
-                )
+                Text("$units×", style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { onQuantity(item.quantityMilli + Quantity.ONE) }) {
+                    Icon(Icons.Filled.Add, contentDescription = "More")
+                }
+            } else {
+                // FIX-6: weighed items (0.352 kg) get a text field instead of a ±1 stepper.
+                QuantityField(item.quantityMilli, onQuantity, resetKey = item.key, modifier = Modifier.width(104.dp))
             }
-            if (item.quantityMilli != Quantity.ONE) {
-                Text(
-                    "${Quantity.format(item.quantityMilli)} × ${Money.format(item.unitPriceMinor)} = " +
-                        Money.format(item.totalPriceMinor, currency),
-                    style = MoneyType.line,
-                    color = CheckMateTheme.colors.inkMuted,
-                )
+            MoneyField(
+                valueMinor = item.unitPriceMinor,
+                onValueChange = onUnitPrice,
+                label = "Price each",
+                suffix = currency,
+                resetKey = item.key,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            "${Quantity.format(item.quantityMilli)} × ${Money.format(item.unitPriceMinor)} = " +
+                Money.format(item.totalPriceMinor, currency),
+            style = MoneyType.line,
+            color = CheckMateTheme.colors.inkMuted,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Delete, contentDescription = null)
+                Text("Delete", modifier = Modifier.padding(start = 8.dp))
             }
+            Button(onClick = onDone, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Done") }
         }
     }
 }

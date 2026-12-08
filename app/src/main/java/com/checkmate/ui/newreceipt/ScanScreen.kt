@@ -97,7 +97,7 @@ fun ScanScreen(
         when (event) {
             NewReceiptEvent.OpenReview -> onOpenReview()
             is NewReceiptEvent.Message -> snackbar.showSnackbar(event.text)
-            is NewReceiptEvent.Saved, is NewReceiptEvent.FriendSaved -> Unit
+            else -> Unit
         }
     }
 

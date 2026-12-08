@@ -9,6 +9,7 @@ import com.checkmate.data.db.entity.UserSettingsEntity
 import com.checkmate.data.db.relation.ReceiptWithDetails
 import com.checkmate.data.db.relation.toDraft
 import com.checkmate.data.db.relation.toShare
+import com.checkmate.data.repository.PendingReceiptDeletes
 import com.checkmate.data.repository.ReceiptRepository
 import com.checkmate.data.repository.SettingsRepository
 import com.checkmate.domain.PaymentMessageBuilder
@@ -43,6 +44,7 @@ class ReceiptDetailViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     authRepository: AuthRepository,
     private val contacts: ContactRepository,
+    private val pendingDeletes: PendingReceiptDeletes,
 ) : ViewModel() {
 
     /** FRND-2 snackbar: [created] false means linked to an existing friend (nothing to undo). */
@@ -86,11 +88,10 @@ class ReceiptDetailViewModel @Inject constructor(
         viewModelScope.launch { receiptRepository.setMatePaid(mateId, paid) }
     }
 
+    /** FIX-4: hide now, delete after the Undo window (Home shows "Check deleted · Undo"). */
     fun delete() {
-        viewModelScope.launch {
-            receiptRepository.deleteReceipt(receiptId)
-            _deleted.value = true
-        }
+        pendingDeletes.delete(receiptId)
+        _deleted.value = true
     }
 
     /** Same message as on the Summary screen, rebuilt from the saved receipt. */

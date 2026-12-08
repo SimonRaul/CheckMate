@@ -64,6 +64,12 @@ sealed interface NewReceiptEvent {
     data class Message(val text: String) : NewReceiptEvent
 
     /** FRND-2. [created] is false when the name matched an existing friend (linked, nothing to undo). */
+    /** FIX-4: a mate was removed on Assign; [undoRemoveMate] puts them back with their items. */
+    data class MateRemoved(val mate: DraftMate, val index: Int, val assignments: Map<String, Int>) : NewReceiptEvent
+
+    /** UI-3: an item was swiped away on Review; [restoreItem] puts it back. */
+    data class ItemRemoved(val item: DraftItem, val index: Int) : NewReceiptEvent
+
     data class FriendSaved(val name: String, val mateKey: String, val contactId: Long, val created: Boolean) : NewReceiptEvent
 }
 
@@ -299,9 +305,29 @@ class NewReceiptViewModel @Inject constructor(
         )
     }
 
-    fun addItem() = edit { it.copy(items = it.items + DraftItem(name = "", unitPriceMinor = 0)) }
+    /** @return the new item's key, so Review can open it for editing. */
+    fun addItem(): String {
+        val item = DraftItem(name = "", unitPriceMinor = 0)
+        edit { it.copy(items = it.items + item) }
+        return item.key
+    }
 
-    fun removeItem(key: String) = edit { d -> d.copy(items = d.items.filterNot { it.key == key }) }
+    fun removeItem(key: String) {
+        val d = draft.value
+        val index = d.items.indexOfFirst { it.key == key }.takeIf { it >= 0 } ?: return
+        val item = d.items[index]
+        edit { it.copy(items = it.items.filterNot { i -> i.key == key }) }
+        // An untouched empty row needs no Undo.
+        if (item.name.isNotBlank() || item.totalPriceMinor != 0L) post(FlowScreen.Review, NewReceiptEvent.ItemRemoved(item, index))
+    }
+
+    fun restoreItem(event: NewReceiptEvent.ItemRemoved) = edit { d ->
+        if (d.items.any { it.key == event.item.key }) return@edit d
+        // Drop assignments to mates removed in the meantime.
+        val mates = d.mates.map { it.key }.toSet()
+        val item = event.item.copy(assignments = event.item.assignments.filterKeys { it in mates })
+        d.copy(items = d.items.toMutableList().apply { add(event.index.coerceIn(0, size), item) })
+    }
 
     // ---- Assign ----------------------------------------------------------------
 
@@ -354,12 +380,30 @@ class NewReceiptViewModel @Inject constructor(
 
     fun removeMate(key: String) {
         if (key == PAYER_KEY) return
-        edit { d ->
-            d.copy(
-                mates = d.mates.filterNot { it.key == key },
-                items = d.items.map { it.copy(assignments = it.assignments - key) },
+        val d = draft.value
+        val index = d.mates.indexOfFirst { it.key == key }.takeIf { it >= 0 } ?: return
+        val mate = d.mates[index]
+        val assignments = d.items.mapNotNull { item -> item.assignments[key]?.let { item.key to it } }.toMap()
+        edit { current ->
+            current.copy(
+                mates = current.mates.filterNot { it.key == key },
+                items = current.items.map { it.copy(assignments = it.assignments - key) },
             )
         }
+        post(FlowScreen.Assign, NewReceiptEvent.MateRemoved(mate, index, assignments))
+    }
+
+    /** FIX-4: put a removed mate back, with their share of the items that are still there. */
+    fun undoRemoveMate(event: NewReceiptEvent.MateRemoved) = edit { d ->
+        if (d.mates.any { it.key == event.mate.key || it.displayName.equals(event.mate.displayName, ignoreCase = true) }) {
+            return@edit d
+        }
+        d.copy(
+            mates = d.mates.toMutableList().apply { add(event.index.coerceIn(0, size), event.mate) },
+            items = d.items.map { item ->
+                event.assignments[item.key]?.let { item.copy(assignments = item.assignments + (event.mate.key to it)) } ?: item
+            },
+        )
     }
 
     fun toggleAssignment(itemKey: String, mateKey: String) = editItem(itemKey) { item ->

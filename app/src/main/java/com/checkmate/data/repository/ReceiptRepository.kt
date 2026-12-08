@@ -49,8 +49,9 @@ class ReceiptRepository @Inject constructor(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeOutstanding(): Flow<List<CurrencyTotal>> = session.userId.flatMapLatest { id ->
-        if (id == null) flowOf(emptyList()) else receiptDao.observeOutstandingByCurrency(id)
+    /** [excluding]: checks waiting to be deleted (FIX-4), so the banner drops them at once. */
+    fun observeOutstanding(excluding: Set<Long> = emptySet()): Flow<List<CurrencyTotal>> = session.userId.flatMapLatest { id ->
+        if (id == null) flowOf(emptyList()) else receiptDao.observeOutstandingByCurrency(id, excluding)
     }
 
     /**

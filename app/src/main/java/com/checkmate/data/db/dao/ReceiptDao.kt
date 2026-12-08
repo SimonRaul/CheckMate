@@ -52,11 +52,11 @@ interface ReceiptDao {
         """
         SELECT r.currency AS currency, SUM(m.amount_owed_minor) AS amount_minor
         FROM mates m JOIN receipts r ON r.id = m.receipt_id
-        WHERE r.user_id = :userId AND m.is_payer = 0 AND m.is_paid = 0
+        WHERE r.user_id = :userId AND m.is_payer = 0 AND m.is_paid = 0 AND r.id NOT IN (:excluded)
         GROUP BY r.currency
         HAVING amount_minor > 0
         ORDER BY amount_minor DESC
         """
     )
-    fun observeOutstandingByCurrency(userId: Long): Flow<List<CurrencyTotal>>
+    fun observeOutstandingByCurrency(userId: Long, excluded: Set<Long> = emptySet()): Flow<List<CurrencyTotal>>
 }

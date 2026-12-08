@@ -3,6 +3,9 @@ package com.checkmate.ui
 import android.content.Context
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import com.checkmate.ui.newreceipt.AssignScreen
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -80,6 +83,7 @@ class NewCheckFlowTest {
         runBlocking {
             compose.runOnUiThread { vm.startManual() }
             withTimeout(5_000) { vm.events(FlowScreen.Scan).map { it.event }.filterIsInstance<NewReceiptEvent.OpenReview>().first() }
+            withTimeout(5_000) { vm.uiState.first { it.draft.items.isNotEmpty() } }
         }
     }
 
@@ -124,6 +128,7 @@ class NewCheckFlowTest {
 
     @Test
     fun cancelOnReviewAsksFirstThenDiscards() {
+        nameTheItem("Pizza", 4000) // otherwise the empty row opens its editor
         var discarded = false
         compose.setContent {
             CheckMateTheme { ReviewItemsScreen(vm, onBack = {}, onNext = {}, onDiscard = { discarded = true }) }
@@ -141,5 +146,68 @@ class NewCheckFlowTest {
         assertTrue(discarded)
         assertEquals(0L, count("receipts"))
         assertTrue(vm.uiState.value.draft.items.isEmpty())
+    }
+
+    private val itemKey get() = vm.uiState.value.draft.items.single().key
+
+    private fun nameTheItem(name: String, price: Long) {
+        val key = itemKey
+        compose.runOnUiThread { vm.updateItem(key, name = name, unitPriceMinor = price) }
+        compose.waitUntil(5_000) { vm.uiState.value.draft.items.single().name == name }
+    }
+
+    private fun mateKey(name: String) = vm.uiState.value.draft.mates.first { it.displayName == name }.key
+
+    @Test
+    fun removingAMateCanBeUndoneWithTheirItems() = runBlocking {
+        nameTheItem("Pizza", 4000)
+        compose.runOnUiThread { vm.addMate("Ana") }
+        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.any { it.displayName == "Ana" } }
+        val ana = mateKey("Ana")
+        compose.runOnUiThread { vm.toggleAssignment(itemKey, ana) }
+
+        compose.runOnUiThread { vm.removeMate(ana) }
+        val event = withTimeout(5_000) {
+            vm.events(FlowScreen.Assign).map { it.event }.filterIsInstance<NewReceiptEvent.MateRemoved>().first()
+        }
+        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.none { it.displayName == "Ana" } }
+
+        compose.runOnUiThread { vm.undoRemoveMate(event) }
+        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.any { it.key == ana } }
+        assertEquals(mapOf(ana to 1), vm.uiState.value.draft.items.single().assignments)
+    }
+
+    @Test
+    fun compactRowOpensTheEditorAndSwipedItemsCanComeBack() = runBlocking {
+        nameTheItem("Pizza", 4000)
+        compose.setContent {
+            CheckMateTheme { ReviewItemsScreen(vm, onBack = {}, onNext = {}, onDiscard = {}) }
+        }
+        // UI-3: one line per item.
+        compose.onNodeWithText("Pizza").assertExists()
+        compose.onNodeWithText(" · 1 × 40.00 = ").assertExists()
+        compose.onNodeWithText("Pizza").performClick()
+        compose.onNodeWithText("Edit item").assertExists()
+        compose.onNode(hasText("Done") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Edit item").fetchSemanticsNodes().isEmpty() }
+
+        val removed = vm.uiState.value.draft.items.single()
+        compose.runOnUiThread { vm.removeItem(removed.key) }
+        compose.onNodeWithText("Pizza removed").assertExists()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(5_000) { vm.uiState.value.draft.items.singleOrNull()?.key == removed.key }
+    }
+
+    @Test
+    fun byPersonGivesTappedItemsToThePickedMate() {
+        nameTheItem("Pizza", 4000)
+        compose.runOnUiThread { vm.addMate("Ana") }
+        compose.waitUntil(5_000) { vm.uiState.value.draft.mates.any { it.displayName == "Ana" } }
+        compose.setContent { CheckMateTheme { AssignScreen(vm, onBack = {}, onNext = {}) } }
+
+        compose.onNodeWithText("By person").performClick()
+        compose.onNodeWithText("Tap what Ana had").assertExists()
+        compose.onNode(hasText("Pizza") and isToggleable()).performClick()
+        compose.waitUntil(5_000) { mateKey("Ana") in vm.uiState.value.draft.items.single().assignments }
     }
 }
