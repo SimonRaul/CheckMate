@@ -92,13 +92,16 @@ data class OcrReceipt(
     val subtotal: String? = null,
     val tax: String? = null,
     val tip: String? = null,
+    /** A tip the bill only *suggests* ("Sugestie bacsis 17.00"), not charged (FIX-7). */
+    @SerialName("suggested_tip") val suggestedTip: String? = null,
     val total: String? = null,
 )
 
 @Serializable
 data class OcrItem(
     val name: String? = null,
-    val quantity: Int? = null,
+    /** Can be fractional for weighed items: 0.352 (FIX-6). */
+    val quantity: Double? = null,
     @SerialName("unit_price") val unitPrice: String? = null,
     @SerialName("total_price") val totalPrice: String? = null,
 )

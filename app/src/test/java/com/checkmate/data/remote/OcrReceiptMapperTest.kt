@@ -22,8 +22,8 @@ class OcrReceiptMapperTest {
                 date = "11.11.2026",
                 currency = "lei",
                 items = listOf(
-                    OcrItem("Pizza Diavola", 1, "42,50", "42,50"),
-                    OcrItem("Limonada", 2, "15,00", "30,00"),
+                    OcrItem("Pizza Diavola", 1.0, "42,50", "42,50"),
+                    OcrItem("Limonada", 2.0, "15,00", "30,00"),
                 ),
                 total = "72,50",
             ),
@@ -34,20 +34,20 @@ class OcrReceiptMapperTest {
         assertEquals(LocalDate.of(2026, 11, 11).atStartOfDay(utc).toInstant().toEpochMilli(), d.receiptDate)
         assertEquals(listOf(4250L, 3000L), d.items.map { it.totalPriceMinor })
         assertEquals(1500L, d.items[1].unitPriceMinor)
-        assertEquals(2, d.items[1].quantity)
+        assertEquals(2000, d.items[1].quantityMilli)
         assertTrue(result.warnings.toString(), result.warnings.isEmpty())
     }
 
     @Test
     fun missingLineTotalIsComputedFromUnitPrice() {
-        val item = map(OcrReceipt(items = listOf(OcrItem("Beer", 3, "5.00", null)))).draft.items.single()
+        val item = map(OcrReceipt(items = listOf(OcrItem("Beer", 3.0, "5.00", null)))).draft.items.single()
         assertEquals(1500L, item.totalPriceMinor)
         assertEquals(500L, item.unitPriceMinor)
     }
 
     @Test
     fun missingUnitPriceIsDerivedFromTotal() {
-        val item = map(OcrReceipt(items = listOf(OcrItem("Tea", 3, null, "10.00")))).draft.items.single()
+        val item = map(OcrReceipt(items = listOf(OcrItem("Tea", 3.0, null, "10.00")))).draft.items.single()
         assertEquals(333L, item.unitPriceMinor)
         assertEquals(1000L, item.totalPriceMinor)
     }
@@ -55,14 +55,14 @@ class OcrReceiptMapperTest {
     @Test
     fun linesWithoutNameOrPriceAreDropped() {
         val items = map(
-            OcrReceipt(items = listOf(OcrItem(" ", 1, "5", "5"), OcrItem("Soup", 1, null, null), OcrItem("Salad", 1, "20", "20"))),
+            OcrReceipt(items = listOf(OcrItem(" ", 1.0, "5", "5"), OcrItem("Soup", 1.0, null, null), OcrItem("Salad", 1.0, "20", "20"))),
         ).draft.items
         assertEquals(listOf("Salad"), items.map { it.name })
     }
 
     @Test
     fun mismatchWithPrintedTotalIsAWarning() {
-        val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1, "40", "40")), total = "55.00"))
+        val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1.0, "40", "40")), total = "55.00"))
         assertEquals(1, result.warnings.size)
         assertTrue(result.warnings[0].contains("40.00 RON"))
         assertTrue(result.warnings[0].contains("55.00 RON"))
@@ -71,7 +71,7 @@ class OcrReceiptMapperTest {
     @Test
     fun includedVatDoesNotAddATaxItem() {
         // EU style: VAT is a summary line already included in the prices.
-        val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1, "40", "40")), tax = "6.39", total = "40.00"))
+        val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1.0, "40", "40")), tax = "6.39", total = "40.00"))
         assertEquals(listOf("Pizza"), result.draft.items.map { it.name })
         assertTrue(result.warnings.isEmpty())
     }
@@ -80,7 +80,7 @@ class OcrReceiptMapperTest {
     fun taxAddedOnTopBecomesAnItem() {
         // US style: subtotal 40 + tax 3.20 = total 43.20
         val result = OcrReceiptMapper.map(
-            OcrReceipt(currency = "USD", items = listOf(OcrItem("Burger", 1, "40", "40")), tax = "3.20", total = "43.20"),
+            OcrReceipt(currency = "USD", items = listOf(OcrItem("Burger", 1.0, "40", "40")), tax = "3.20", total = "43.20"),
             defaultCurrency = "RON", nowMillis = now, zone = utc,
         )
         assertEquals(listOf("Burger", "Tax"), result.draft.items.map { it.name })
@@ -91,28 +91,28 @@ class OcrReceiptMapperTest {
 
     @Test
     fun printedTipIsUsedAndExcludedFromItemCheck() {
-        val result = map(OcrReceipt(items = listOf(OcrItem("Pasta", 1, "50", "50")), tip = "5.00", total = "55.00"))
+        val result = map(OcrReceipt(items = listOf(OcrItem("Pasta", 1.0, "50", "50")), tip = "5.00", total = "55.00"))
         assertEquals(500L, result.draft.tipMinor)
         assertTrue(result.warnings.isEmpty())
     }
 
     @Test
     fun discountsAreLeftOutWithAWarning() {
-        val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1, "40", "40"), OcrItem("Happy hour", 1, "-5", "-5"))))
+        val result = map(OcrReceipt(items = listOf(OcrItem("Pizza", 1.0, "40", "40"), OcrItem("Happy hour", 1.0, "-5", "-5"))))
         assertEquals(listOf("Pizza"), result.draft.items.map { it.name })
         assertTrue(result.warnings.single().contains("5.00 RON"))
     }
 
     @Test
     fun unknownCurrencyFallsBackToDefault() {
-        assertEquals("RON", map(OcrReceipt(currency = "JPY", items = listOf(OcrItem("A", 1, "1", "1")))).draft.currency)
-        assertEquals("RON", map(OcrReceipt(currency = "???", items = listOf(OcrItem("A", 1, "1", "1")))).draft.currency)
-        assertEquals("EUR", map(OcrReceipt(currency = "€", items = listOf(OcrItem("A", 1, "1", "1")))).draft.currency)
+        assertEquals("RON", map(OcrReceipt(currency = "JPY", items = listOf(OcrItem("A", 1.0, "1", "1")))).draft.currency)
+        assertEquals("RON", map(OcrReceipt(currency = "???", items = listOf(OcrItem("A", 1.0, "1", "1")))).draft.currency)
+        assertEquals("EUR", map(OcrReceipt(currency = "€", items = listOf(OcrItem("A", 1.0, "1", "1")))).draft.currency)
     }
 
     @Test
     fun unreadableDateUsesNowWithWarning() {
-        val result = map(OcrReceipt(date = "yesterday-ish", items = listOf(OcrItem("A", 1, "1", "1"))))
+        val result = map(OcrReceipt(date = "yesterday-ish", items = listOf(OcrItem("A", 1.0, "1", "1"))))
         assertEquals(now, result.draft.receiptDate)
         assertTrue(result.warnings.single().contains("date"))
     }

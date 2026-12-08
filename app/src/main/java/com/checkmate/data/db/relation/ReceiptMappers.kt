@@ -18,7 +18,7 @@ fun ReceiptWithDetails.toDraft(): ReceiptDraft = ReceiptDraft(
         DraftItem(
             key = item.id.toString(),
             name = item.name,
-            quantity = item.quantity,
+            quantityMilli = item.quantityMilli,
             unitPriceMinor = item.unitPriceMinor,
             totalPriceMinor = item.totalPriceMinor,
             assignments = assignments.associate { it.mateId.toString() to it.shareWeight },

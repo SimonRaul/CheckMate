@@ -76,6 +76,7 @@ import com.checkmate.domain.SplitCalculator
 import com.checkmate.domain.model.DraftItem
 import com.checkmate.domain.model.DraftMate
 import com.checkmate.domain.model.Money
+import com.checkmate.domain.model.Quantity
 import com.checkmate.ui.components.MateAvatar
 import com.checkmate.ui.components.MoneyText
 import com.checkmate.ui.components.SectionTitle
@@ -272,7 +273,7 @@ private fun ItemAssignmentCard(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    (if (item.quantity > 1) "${item.quantity}× " else "") + item.name,
+                    Quantity.label(item.quantityMilli, item.name),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )

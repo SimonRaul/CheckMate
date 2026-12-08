@@ -6,7 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.checkmate.data.db.CheckMateDatabase
+import com.checkmate.data.db.ALL_MIGRATIONS
 import com.checkmate.data.db.MIGRATION_1_2
+import com.checkmate.data.db.MIGRATION_2_3
 import com.checkmate.data.repository.AuthRepository
 import com.checkmate.domain.auth.AccountForm
 import com.checkmate.testing.InMemorySession
@@ -18,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** v1 (before accounts) → v2: nothing is lost, and the first account claims it all. */
+/** v1 (before accounts) → v2 → v3 (decimal quantities): nothing is lost. */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
     private val dbName = "migration-test.db"
@@ -55,7 +57,7 @@ class MigrationTest {
         }
 
         val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), CheckMateDatabase::class.java, dbName)
-            .addMigrations(MIGRATION_1_2).build()
+            .addMigrations(*ALL_MIGRATIONS).build()
         try {
             val session = InMemorySession()
             AuthRepository(db, db.userDao(), db.settingsDao(), session, Clock.System)
@@ -68,6 +70,23 @@ class MigrationTest {
         } finally {
             db.close()
             ApplicationProvider.getApplicationContext<android.content.Context>().deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun migrate2To3TurnsWholeQuantitiesIntoThousandths() {
+        helper.createDatabase(dbName, 2).apply {
+            execSQL("INSERT INTO receipts (id, merchant_name, receipt_date, created_at, currency, subtotal_minor, tip_minor, total_minor) VALUES (1, 'Trattoria', 0, 0, 'RON', 7000, 0, 7000)")
+            execSQL("INSERT INTO items (id, receipt_id, name, quantity, unit_price_minor, total_price_minor, position) VALUES (1, 1, 'Limonada', 2, 1500, 3000, 0)")
+            execSQL("INSERT INTO items (id, receipt_id, name, quantity, unit_price_minor, total_price_minor, position) VALUES (2, 1, 'Pizza', 1, 4000, 4000, 1)")
+            close()
+        }
+        helper.runMigrationsAndValidate(dbName, 3, true, MIGRATION_2_3).apply {
+            query("SELECT name, quantity_milli, total_price_minor FROM items ORDER BY position").use {
+                assertTrue(it.moveToNext()); assertEquals("Limonada", it.getString(0)); assertEquals(2000, it.getInt(1)); assertEquals(3000, it.getInt(2))
+                assertTrue(it.moveToNext()); assertEquals(1000, it.getInt(1))
+            }
+            close()
         }
     }
 }

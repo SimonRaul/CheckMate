@@ -18,12 +18,15 @@ import com.checkmate.domain.SplitCalculator
 import com.checkmate.domain.SplitResult
 import com.checkmate.domain.model.DraftItem
 import com.checkmate.domain.model.DraftMate
+import com.checkmate.domain.model.Quantity
 import com.checkmate.domain.model.ReceiptDraft
 import com.checkmate.domain.model.ScanError
 import com.checkmate.domain.model.ScanResult
 import com.checkmate.util.ImageProcessor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,13 +37,17 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
 sealed interface ScanState {
     data object Idle : ScanState
     data object Processing : ScanState
-    data class Failed(val error: ScanError, val detail: String?) : ScanState
+    data class Failed(val error: ScanError, val detail: String?) : ScanState {
+        /** FIX-2: "Try again" re-sends the same photo, so it only shows when that could work. */
+        val canRetry: Boolean get() = error.retryable
+    }
 }
 
 sealed interface NewReceiptEvent {
@@ -56,6 +63,8 @@ data class NewReceiptUiState(
     val draft: ReceiptDraft = ReceiptDraft(),
     val split: SplitResult = SplitCalculator.calculate(ReceiptDraft()),
     val warnings: List<String> = emptyList(),
+    /** Neutral notes from the scan, e.g. a suggested tip that wasn't added (FIX-7). */
+    val notes: List<String> = emptyList(),
     val scan: ScanState = ScanState.Idle,
     val settings: UserSettingsEntity = UserSettingsEntity.DEFAULTS,
     val contacts: List<ContactEntity> = emptyList(),
@@ -102,6 +111,7 @@ class NewReceiptViewModel @Inject constructor(
 
     private val draft = MutableStateFlow(ReceiptDraft())
     private val warnings = MutableStateFlow<List<String>>(emptyList())
+    private val notes = MutableStateFlow<List<String>>(emptyList())
     private val scanState = MutableStateFlow<ScanState>(ScanState.Idle)
     private val saving = MutableStateFlow(false)
     private val aiConfigured = geminiConfig.isConfigured
@@ -113,15 +123,19 @@ class NewReceiptViewModel @Inject constructor(
     private val eventChannel = Channel<NewReceiptEvent>(Channel.BUFFERED)
     val events: Flow<NewReceiptEvent> = eventChannel.receiveAsFlow()
 
+    /** The running Gemini request, so it can be cancelled (FIX-1). */
+    private var scanJob: Job? = null
+
     private data class Local(
         val draft: ReceiptDraft,
         val warnings: List<String>,
+        val notes: List<String>,
         val scan: ScanState,
         val saving: Boolean,
     )
 
     val uiState: StateFlow<NewReceiptUiState> = combine(
-        combine(draft, warnings, scanState, saving, ::Local),
+        combine(draft, warnings, notes, scanState, saving, ::Local),
         settingsRepository.settings,
         contactRepository.recent,
         authRepository.currentUser,
@@ -131,6 +145,7 @@ class NewReceiptViewModel @Inject constructor(
             draft = local.draft,
             split = SplitCalculator.calculate(local.draft),
             warnings = local.warnings,
+            notes = local.notes,
             scan = local.scan,
             settings = settings,
             contacts = contacts,
@@ -151,8 +166,7 @@ class NewReceiptViewModel @Inject constructor(
     fun scan(uri: Uri, deleteAfter: File? = null) {
         if (scanState.value == ScanState.Processing) return
         scanState.value = ScanState.Processing
-        viewModelScope.launch {
-            val settings = settingsRepository.get()
+        scanJob = viewModelScope.launch {
             val image = try {
                 images.process(uri)
             } catch (e: CancellationException) {
@@ -164,16 +178,45 @@ class NewReceiptViewModel @Inject constructor(
                 deleteAfter?.delete()
             }
             replaceImage(image.file.path)
+            parse(image.bytes, image.file.path)
+        }
+    }
 
-            when (val result = parser.parse(image.bytes, settings.currency, image.file.path)) {
-                is ScanResult.Success -> {
-                    startDraft(result.draft, settings)
-                    warnings.value = result.warnings
-                    scanState.value = ScanState.Idle
-                    eventChannel.send(NewReceiptEvent.OpenReview)
-                }
-                is ScanResult.Failure -> scanState.value = ScanState.Failed(result.error, result.detail)
+    /** FIX-2: send the same photo again, without picking it again. */
+    fun retryScan() {
+        val path = imagePath ?: return dismissScanError()
+        if (scanState.value == ScanState.Processing) return
+        scanState.value = ScanState.Processing
+        scanJob = viewModelScope.launch {
+            val bytes = withContext(Dispatchers.IO) { runCatching { File(path).readBytes() }.getOrNull() }
+            if (bytes == null) {
+                scanState.value = ScanState.Failed(ScanError.IMAGE_ERROR, "The photo is no longer available.")
+                return@launch
             }
+            parse(bytes, path)
+        }
+    }
+
+    /** FIX-1: stop reading the bill, delete its photo and go back to the camera. */
+    fun cancelScan() {
+        scanJob?.cancel()
+        scanJob = null
+        images.delete(imagePath)
+        imagePath = null
+        scanState.value = ScanState.Idle
+    }
+
+    private suspend fun parse(bytes: ByteArray, path: String) {
+        val settings = settingsRepository.get()
+        when (val result = parser.parse(bytes, settings.currency, path)) {
+            is ScanResult.Success -> {
+                startDraft(result.draft, settings)
+                warnings.value = result.warnings
+                notes.value = result.notes
+                scanState.value = ScanState.Idle
+                eventChannel.send(NewReceiptEvent.OpenReview)
+            }
+            is ScanResult.Failure -> scanState.value = ScanState.Failed(result.error, result.detail)
         }
     }
 
@@ -194,6 +237,7 @@ class NewReceiptViewModel @Inject constructor(
                 settings,
             )
             warnings.value = emptyList()
+            notes.value = emptyList()
             scanState.value = ScanState.Idle
             eventChannel.send(NewReceiptEvent.OpenReview)
         }
@@ -219,18 +263,18 @@ class NewReceiptViewModel @Inject constructor(
 
     fun setCurrency(code: String) = edit { it.copy(currency = code) }
 
-    fun updateItem(key: String, name: String? = null, quantity: Int? = null, unitPriceMinor: Long? = null) = edit { d ->
+    fun updateItem(key: String, name: String? = null, quantityMilli: Int? = null, unitPriceMinor: Long? = null) = edit { d ->
         d.copy(
             items = d.items.map { item ->
                 if (item.key != key) return@map item
-                val qty = (quantity ?: item.quantity).coerceIn(1, 999)
+                val qty = (quantityMilli ?: item.quantityMilli).coerceIn(1, Quantity.MAX)
                 val unit = unitPriceMinor ?: item.unitPriceMinor
-                val priceChanged = quantity != null || unitPriceMinor != null
+                val priceChanged = quantityMilli != null || unitPriceMinor != null
                 item.copy(
                     name = name ?: item.name,
-                    quantity = qty,
+                    quantityMilli = qty,
                     unitPriceMinor = unit,
-                    totalPriceMinor = if (priceChanged) unit * qty else item.totalPriceMinor,
+                    totalPriceMinor = if (priceChanged) Quantity.lineTotal(unit, qty) else item.totalPriceMinor,
                 )
             },
         )
@@ -282,8 +326,10 @@ class NewReceiptViewModel @Inject constructor(
     fun discard() {
         images.delete(imagePath)
         imagePath = null
+        scanJob?.cancel()
         draft.value = ReceiptDraft()
         warnings.value = emptyList()
+        notes.value = emptyList()
         scanState.value = ScanState.Idle
     }
 

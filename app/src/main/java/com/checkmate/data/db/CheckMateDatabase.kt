@@ -36,7 +36,7 @@ import com.checkmate.data.db.entity.UserSettingsEntity
         ContactEntity::class,
         UserSettingsEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class CheckMateDatabase : RoomDatabase() {
@@ -57,7 +57,7 @@ abstract class CheckMateDatabase : RoomDatabase() {
             } else {
                 Room.databaseBuilder(context, CheckMateDatabase::class.java, NAME)
             }
-            return builder.addMigrations(MIGRATION_1_2).addCallback(Callbacks).build()
+            return builder.addMigrations(*ALL_MIGRATIONS).addCallback(Callbacks).build()
         }
     }
 

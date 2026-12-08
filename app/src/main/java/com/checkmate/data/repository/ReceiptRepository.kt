@@ -90,7 +90,7 @@ class ReceiptRepository @Inject constructor(
                     ItemEntity(
                         receiptId = receiptId,
                         name = item.name.trim(),
-                        quantity = item.quantity,
+                        quantityMilli = item.quantityMilli,
                         unitPriceMinor = item.unitPriceMinor,
                         totalPriceMinor = item.totalPriceMinor,
                         position = index,

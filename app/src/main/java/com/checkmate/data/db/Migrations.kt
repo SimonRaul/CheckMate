@@ -58,3 +58,17 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_user_settings_user_id` ON `user_settings` (`user_id`)")
     }
 }
+
+/**
+ * v2 → v3: decimal quantities (FIX-6). `quantity` (whole units) becomes `quantity_milli`
+ * (thousandths: 1000 = 1), so weighed items like 0.352 kg can be stored exactly.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `items` ADD COLUMN `quantity_milli` INTEGER NOT NULL DEFAULT 1000")
+        db.execSQL("UPDATE `items` SET `quantity_milli` = `quantity` * 1000")
+        db.execSQL("ALTER TABLE `items` DROP COLUMN `quantity`")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

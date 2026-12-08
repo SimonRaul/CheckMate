@@ -80,7 +80,7 @@ class GeminiReceiptParser @Inject constructor(
             rawJson = raw,
         )
         if (mapped.draft.items.isEmpty()) return ScanResult.Failure(ScanError.NOT_A_RECEIPT)
-        return ScanResult.Success(mapped.draft, mapped.warnings)
+        return ScanResult.Success(mapped.draft, mapped.warnings, mapped.notes)
     }
 
     fun buildRequest(jpegBytes: ByteArray) = GenerateContentRequest(

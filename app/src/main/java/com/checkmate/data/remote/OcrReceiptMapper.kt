@@ -3,9 +3,8 @@ package com.checkmate.data.remote
 import com.checkmate.domain.RevolutLinkBuilder
 import com.checkmate.domain.model.DraftItem
 import com.checkmate.domain.model.Money
+import com.checkmate.domain.model.Quantity
 import com.checkmate.domain.model.ReceiptDraft
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -18,7 +17,7 @@ import kotlin.math.abs
  */
 object OcrReceiptMapper {
 
-    data class Mapped(val draft: ReceiptDraft, val warnings: List<String>)
+    data class Mapped(val draft: ReceiptDraft, val warnings: List<String>, val notes: List<String> = emptyList())
 
     /** Differences up to this many minor units are treated as rounding noise. */
     private const val TOLERANCE_MINOR = 2L
@@ -51,8 +50,21 @@ object OcrReceiptMapper {
         val itemsSum = items.sumOf { it.totalPriceMinor }
         val subtotal = Money.parseToMinor(ocr.subtotal)
         val tax = Money.parseToMinor(ocr.tax)?.takeIf { it > 0 }
-        val tip = Money.parseToMinor(ocr.tip)?.takeIf { it > 0 } ?: 0L
+        val printedTip = Money.parseToMinor(ocr.tip)?.takeIf { it > 0 } ?: 0L
         val total = Money.parseToMinor(ocr.total)
+
+        // FIX-7: keep a printed tip only when it is part of the total. A tip the bill merely
+        // suggests ("Sugestie bacsis 17.00") is shown as a note and left for the user to decide.
+        val tipIsCharged = printedTip > 0 && (total == null || close(itemsSum + printedTip, total) ||
+            (tax != null && close(itemsSum + tax + printedTip, total)))
+        val tip = if (tipIsCharged) printedTip else 0L
+        val suggested = Money.parseToMinor(ocr.suggestedTip)?.takeIf { it > 0 }
+            ?: printedTip.takeIf { it > 0 && !tipIsCharged }
+        val notes = listOfNotNull(
+            suggested?.let {
+                "This bill suggests a ${Money.format(it, currency)} tip. It wasn't added; set your tip on the next screen."
+            },
+        )
 
         // Tax added on top of the items (US style), rather than included (EU VAT style).
         if (tax != null && total != null && close(itemsSum + tax + tip, total) && !close(itemsSum + tip, total)) {
@@ -81,17 +93,18 @@ object OcrReceiptMapper {
                 ocrRawJson = rawJson,
             ),
             warnings = warnings,
+            notes = notes,
         )
     }
 
     private fun toItem(line: OcrItem): DraftItem? {
         val name = line.name?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val quantity = (line.quantity ?: 1).coerceAtLeast(1)
+        val quantity = Quantity.fromDouble(line.quantity)
         val unit = Money.parseToMinor(line.unitPrice)
-        val total = Money.parseToMinor(line.totalPrice) ?: unit?.times(quantity) ?: return null
-        val unitPrice = unit ?: BigDecimal.valueOf(total)
-            .divide(BigDecimal.valueOf(quantity.toLong()), 0, RoundingMode.HALF_UP).toLong()
-        return DraftItem(name = name, quantity = quantity, unitPriceMinor = unitPrice, totalPriceMinor = total)
+        // The printed line total is the source of truth for splitting (FIX-6).
+        val total = Money.parseToMinor(line.totalPrice) ?: unit?.let { Quantity.lineTotal(it, quantity) } ?: return null
+        val unitPrice = unit ?: Quantity.unitPrice(total, quantity)
+        return DraftItem(name = name, quantityMilli = quantity, unitPriceMinor = unitPrice, totalPriceMinor = total)
     }
 
     fun normalizeCurrency(raw: String?): String? {

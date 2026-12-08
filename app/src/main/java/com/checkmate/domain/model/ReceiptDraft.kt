@@ -27,9 +27,10 @@ data class ReceiptDraft(
 data class DraftItem(
     val key: String = UUID.randomUUID().toString(),
     val name: String,
-    val quantity: Int = 1,
+    /** Thousandths: 1000 = 1, 352 = 0.352 (weighed items, FIX-6). */
+    val quantityMilli: Int = Quantity.ONE,
     val unitPriceMinor: Long,
-    val totalPriceMinor: Long = unitPriceMinor * quantity,
+    val totalPriceMinor: Long = Quantity.lineTotal(unitPriceMinor, quantityMilli),
     /** mate key → share weight (1 = equal share). Empty = not assigned yet. */
     val assignments: Map<String, Int> = emptyMap(),
 )

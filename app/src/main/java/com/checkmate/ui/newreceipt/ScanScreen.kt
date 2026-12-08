@@ -60,6 +60,17 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.LocalActivity
+import android.provider.Settings
+import android.net.Uri
+import android.content.Intent
 
 /** Screen 2: camera preview, gallery import, or manual entry. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,11 +95,31 @@ fun ScanScreen(
         }
     }
 
-    var hasCamera by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    fun cameraGranted() =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    var hasCamera by remember { mutableStateOf(cameraGranted()) }
+    // FIX-8: after a denial the system may refuse to ask again; then only Settings can grant it.
+    val activity = LocalActivity.current
+    var cameraBlocked by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasCamera = granted
+        cameraBlocked = !granted &&
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
     }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasCamera = it }
-    LaunchedEffect(Unit) { if (!hasCamera) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) { if (!hasCamera && !cameraBlocked) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    // Coming back from Settings: pick up a permission granted there.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!hasCamera && cameraGranted()) {
+            hasCamera = true
+            cameraBlocked = false
+        }
+    }
+    fun openAppSettings() {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { viewModel.scan(it) }
@@ -107,6 +138,8 @@ fun ScanScreen(
         if (state.hasUnsavedWork) confirmDiscard = true else onClose()
     }
     BackHandler(enabled = state.hasUnsavedWork) { confirmDiscard = true }
+    // FIX-1: Back while Gemini is reading cancels the scan (registered last, so it wins).
+    BackHandler(enabled = processing) { viewModel.cancelScan() }
     if (confirmDiscard) {
         DiscardCheckDialog(
             onDiscard = {
@@ -158,11 +191,19 @@ fun ScanScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        "CheckMate needs the camera to photograph receipts. You can also pick a photo or type the bill in.",
+                        if (cameraBlocked) {
+                            "Camera access is turned off for CheckMate. Turn it on in Settings, or pick a photo or type the bill in."
+                        } else {
+                            "CheckMate needs the camera to photograph receipts. You can also pick a photo or type the bill in."
+                        },
                         color = Color.White,
                         textAlign = TextAlign.Center,
                     )
-                    Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                    if (cameraBlocked) {
+                        Button(onClick = ::openAppSettings) { Text("Open settings") }
+                    } else {
+                        Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                    }
                 }
             }
 
@@ -217,6 +258,13 @@ fun ScanScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         CircularProgressIndicator(color = Color.White)
                         Text("Reading your receipt…", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        // FIX-1: a slow model can take a while; let people give up.
+                        OutlinedButton(
+                            onClick = viewModel::cancelScan,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("Cancel") }
                     }
                 }
             }
@@ -230,8 +278,18 @@ fun ScanScreen(
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
             title = { Text("Couldn't read the receipt") },
             text = { Text(failed.error.userMessage) },
-            confirmButton = { TextButton(onClick = viewModel::startManual) { Text("Enter manually") } },
-            dismissButton = { TextButton(onClick = viewModel::dismissScanError) { Text("Try again") } },
+            // FIX-2: every action does what it says. "Try again" re-sends the same photo and is
+            // hidden when a retry can't help (missing/invalid key, not a receipt, bad image).
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (failed.canRetry) TextButton(onClick = viewModel::retryScan) { Text("Try again") }
+                    TextButton(onClick = {
+                        viewModel.dismissScanError()
+                        pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }) { Text("Choose another photo") }
+                    TextButton(onClick = viewModel::startManual) { Text("Enter manually") }
+                }
+            },
         )
     }
 }

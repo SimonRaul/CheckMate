@@ -48,11 +48,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.checkmate.domain.model.DraftItem
+import com.checkmate.domain.model.Money
+import com.checkmate.domain.model.Quantity
 import com.checkmate.ui.components.CurrencyPicker
+import com.checkmate.ui.components.InfoCard
 import com.checkmate.ui.components.MoneyField
 import com.checkmate.ui.components.MoneyText
 import com.checkmate.ui.components.SectionTitle
@@ -149,13 +153,14 @@ fun ReviewItemsScreen(
                 }
             }
             if (state.warnings.isNotEmpty()) item { WarningCard(state.warnings) }
+            if (state.notes.isNotEmpty()) item { InfoCard(state.notes) }
             item { SectionTitle("Items (${draft.items.size})") }
             items(draft.items, key = { it.key }) { item ->
                 ItemEditor(
                     item = item,
                     currency = draft.currency,
                     onName = { viewModel.updateItem(item.key, name = it) },
-                    onQuantity = { viewModel.updateItem(item.key, quantity = it) },
+                    onQuantity = { viewModel.updateItem(item.key, quantityMilli = it) },
                     onUnitPrice = { viewModel.updateItem(item.key, unitPriceMinor = it) },
                     onDelete = { viewModel.removeItem(item.key) },
                 )
@@ -211,12 +216,18 @@ private fun ItemEditor(
                 IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete ${item.name}") }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = { onQuantity(item.quantity - 1) }, enabled = item.quantity > 1) {
-                    Icon(Icons.Filled.Remove, contentDescription = "Fewer")
-                }
-                Text("${item.quantity}×", style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { onQuantity(item.quantity + 1) }) {
-                    Icon(Icons.Filled.Add, contentDescription = "More")
+                if (Quantity.isWhole(item.quantityMilli)) {
+                    val units = item.quantityMilli / Quantity.ONE
+                    IconButton(onClick = { onQuantity(item.quantityMilli - Quantity.ONE) }, enabled = units > 1) {
+                        Icon(Icons.Filled.Remove, contentDescription = "Fewer")
+                    }
+                    Text("$units×", style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { onQuantity(item.quantityMilli + Quantity.ONE) }) {
+                        Icon(Icons.Filled.Add, contentDescription = "More")
+                    }
+                } else {
+                    // FIX-6: weighed items (0.352 kg) get a text field instead of a ±1 stepper.
+                    QuantityField(item.quantityMilli, onQuantity, resetKey = item.key, modifier = Modifier.width(104.dp))
                 }
                 MoneyField(
                     valueMinor = item.unitPriceMinor,
@@ -227,12 +238,33 @@ private fun ItemEditor(
                     modifier = Modifier.weight(1f),
                 )
             }
-            if (item.quantity > 1) {
-                Row {
-                    Text("Line total ", style = MaterialTheme.typography.bodySmall)
-                    MoneyText(item.totalPriceMinor, currency, style = MaterialTheme.typography.bodySmall)
-                }
+            if (item.quantityMilli != Quantity.ONE) {
+                Text(
+                    "${Quantity.format(item.quantityMilli)} × ${Money.format(item.unitPriceMinor)} = " +
+                        Money.format(item.totalPriceMinor, currency),
+                    style = MoneyType.line,
+                    color = CheckMateTheme.colors.inkMuted,
+                )
             }
         }
     }
+}
+
+/** Decimal quantity ("0.352"). Keeps the typed text and reports a value only when it parses. */
+@Composable
+private fun QuantityField(milli: Int, onChange: (Int) -> Unit, resetKey: Any, modifier: Modifier = Modifier) {
+    var text by remember(resetKey) { mutableStateOf(Quantity.format(milli)) }
+    val valid = Quantity.parse(text) != null
+    OutlinedTextField(
+        value = text,
+        onValueChange = { new ->
+            text = new
+            Quantity.parse(new)?.let(onChange)
+        },
+        label = { Text("Qty") },
+        isError = !valid,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = modifier,
+    )
 }

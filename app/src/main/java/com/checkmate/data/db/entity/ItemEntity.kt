@@ -23,9 +23,10 @@ data class ItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "receipt_id") val receiptId: Long,
     val name: String,
-    @ColumnInfo(defaultValue = "1") val quantity: Int = 1,
+    /** Thousandths: 1000 = 1, 352 = 0.352 (FIX-6). */
+    @ColumnInfo(name = "quantity_milli", defaultValue = "1000") val quantityMilli: Int = 1000,
     @ColumnInfo(name = "unit_price_minor") val unitPriceMinor: Long,
-    /** Line total (qty × unit, or as printed). This is what gets split. */
+    /** Line total as printed (or qty × unit). This is what gets split. */
     @ColumnInfo(name = "total_price_minor") val totalPriceMinor: Long,
     /** Display order on the receipt. */
     val position: Int,

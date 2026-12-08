@@ -64,13 +64,13 @@ class GeminiLiveTest {
         assertEquals("RON", draft.currency)
         assertEquals(7450L, draft.subtotalMinor) // 42.50 + 2 × 9.00 + 14.00
         assertTrue(draft.items.any { it.name.contains("Pizza", ignoreCase = true) && it.totalPriceMinor == 4250L })
-        assertTrue(draft.items.any { it.quantity == 2 && it.totalPriceMinor == 1800L })
+        assertTrue(draft.items.any { it.quantityMilli == 2000 && it.totalPriceMinor == 1800L })
     }
 
     private fun describe(result: ScanResult) = when (result) {
         is ScanResult.Failure -> "FAILURE ${result.error} (${result.detail})"
         is ScanResult.Success -> "SUCCESS merchant='${result.draft.merchantName}' currency=${result.draft.currency} " +
-            "items=${result.draft.items.map { "${it.quantity}x ${it.name}=${it.totalPriceMinor}" }} " +
+            "items=${result.draft.items.map { "${com.checkmate.domain.model.Quantity.format(it.quantityMilli)}x ${it.name}=${it.totalPriceMinor}" }} " +
             "tip=${result.draft.tipMinor} warnings=${result.warnings}"
     }
 

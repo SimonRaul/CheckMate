@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.checkmate.data.db.entity.MateEntity
 import com.checkmate.domain.model.Money
+import com.checkmate.domain.model.Quantity
 import com.checkmate.ui.components.DottedRule
 import com.checkmate.ui.components.EmptyState
 import com.checkmate.ui.components.GuestCheck
@@ -186,7 +187,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit) {
                                 details.items.forEach { (item, assignments) ->
                                     Column {
                                         LeaderRow(
-                                            label = (if (item.quantity > 1) "${item.quantity}× " else "") + item.name,
+                                            label = Quantity.label(item.quantityMilli, item.name),
                                             amountMinor = item.totalPriceMinor,
                                         )
                                         Text(
