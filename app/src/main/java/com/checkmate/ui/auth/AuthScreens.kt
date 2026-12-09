@@ -156,9 +156,25 @@ fun RegisterScreen(viewModel: RegisterViewModel, onBack: () -> Unit) {
                 contentType = ContentType.EmailAddress, keyboardType = KeyboardType.Email,
             )
             PasswordField(
-                state.form.password, { viewModel.update(AccountField.PASSWORD, it) }, stringResource(R.string.label_password),
-                errors[AccountField.PASSWORD], full,
+                state.form.password,
+                { viewModel.update(AccountField.PASSWORD, it) },
+                stringResource(R.string.label_password),
+                errors[AccountField.PASSWORD],
+                full,
                 helper = stringResource(R.string.validation_password_rule),
+                contentType = ContentType.NewPassword,
+            )
+
+            PasswordField(
+                value = state.confirmPassword,
+                onValueChange = viewModel::setConfirmPassword,
+                label = stringResource(R.string.label_confirm_password),
+                error = if (state.passwordMismatch) {
+                    stringResource(R.string.validation_password_mismatch)
+                } else {
+                    null
+                },
+                modifier = full,
                 contentType = ContentType.NewPassword,
             )
             RevtagField(

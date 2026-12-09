@@ -23,6 +23,8 @@
     <string name="action_edit_check">Editează nota</string>
     <string name="action_edit_profile">Editează profilul</string>
     <string name="action_change_password">Schimbă parola</string>
+    <string name="label_confirm_password">Confirmă parola</string>
+    <string name="label_confirm_new_password">Confirmă parola nouă</string>
     <string name="action_delete_account">Șterge contul</string>
     <string name="action_sign_out">Deconectează-te</string>
     <string name="action_create_account">Creează cont</string>
@@ -54,6 +56,7 @@
 
     <string name="msg_saved_to_friends">%1$s e acum în lista de prieteni</string>
     <string name="validation_password_rule">Cel puțin 8 caractere, cu o literă și o cifră</string>
+    <string name="validation_password_mismatch">Parolele nu coincid</string>
 
     <string name="list_separator">%1$s, %2$s</string>
     <string name="list_pair">%1$s și %2$s</string>

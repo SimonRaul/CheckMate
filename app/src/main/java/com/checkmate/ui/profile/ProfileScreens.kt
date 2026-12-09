@@ -64,6 +64,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import android.app.LocaleManager
+import android.os.LocaleList
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.checkmate.R
 import com.checkmate.util.Dates
@@ -144,7 +152,30 @@ fun ProfileScreen(
     var confirmSignOut by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val user = state.user
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
 
+    val localeManager = remember(context) {
+        context.getSystemService(LocaleManager::class.java)!!
+    }
+
+    val currentLanguage = remember(configuration, localeManager) {
+        localeManager.applicationLocales.let { locales ->
+            if (locales.isEmpty) "" else locales[0].language
+        }
+    }
+
+    var showLanguageDialog by remember {
+        mutableStateOf(false)
+    }
+
+    val currentLanguageLabel = stringResource(
+        when (currentLanguage) {
+            "en" -> R.string.profile_language_english
+            "ro" -> R.string.profile_language_romanian
+            else -> R.string.profile_language_system
+        }
+    )
     ProfileScaffold(title = stringResource(R.string.label_profile), onBack = onBack) { padding ->
         if (user == null) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -217,7 +248,20 @@ fun ProfileScreen(
                     onFriends,
                 )
                 HorizontalDivider()
-                NavRow(stringResource(R.string.action_change_password), null, onChangePassword)
+
+                // ENH-03: In-app language selector
+                NavRow(
+                    title = stringResource(R.string.profile_language),
+                    subtitle = currentLanguageLabel,
+                    onClick = { showLanguageDialog = true },
+                )
+
+                HorizontalDivider()
+                NavRow(
+                    stringResource(R.string.action_change_password),
+                    null,
+                    onChangePassword,
+                )
             }
 
             Spacer(Modifier.padding(4.dp))
@@ -227,6 +271,21 @@ fun ProfileScreen(
             }
             Spacer(Modifier.padding(8.dp))
         }
+    }
+
+    if (showLanguageDialog) {
+        LanguageSelectionDialog(
+            currentLanguage = currentLanguage,
+            onDismiss = { showLanguageDialog = false },
+            onConfirm = { language ->
+                showLanguageDialog = false
+                if (language != currentLanguage) {
+                    localeManager.applicationLocales =
+                        if (language.isEmpty()) LocaleList.getEmptyLocaleList()
+                        else LocaleList.forLanguageTags(language)
+                }
+            },
+        )
     }
 
     if (confirmSignOut) {
@@ -245,6 +304,54 @@ fun ProfileScreen(
             onDismiss = { confirmDelete = false; viewModel.clearDeleteError() },
         )
     }
+}
+
+/** ENH-03: Select the application language. */
+@Composable
+private fun LanguageSelectionDialog(
+    currentLanguage: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var selectedLanguage by rememberSaveable { mutableStateOf(currentLanguage) }
+    val languages = listOf(
+        "" to R.string.profile_language_system,
+        "en" to R.string.profile_language_english,
+        "ro" to R.string.profile_language_romanian,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_language_title)) },
+        text = {
+            Column(
+                modifier = Modifier.selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                languages.forEach { (code, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().selectable(
+                            selected = selectedLanguage == code,
+                            onClick = { selectedLanguage = code },
+                            role = Role.RadioButton,
+                        ).padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selectedLanguage == code, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(label))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(selectedLanguage) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 /** AUTH-5: asks for the password, then deletes the account and everything it owns. */
@@ -328,31 +435,78 @@ fun EditProfileScreen(viewModel: EditProfileViewModel, onBack: () -> Unit) {
 
 // ================================================================= Change password
 
+
 @Composable
-fun ChangePasswordScreen(viewModel: ChangePasswordViewModel, onBack: () -> Unit) {
+fun ChangePasswordScreen(
+    viewModel: ChangePasswordViewModel,
+    onBack: () -> Unit
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.saved) { if (state.saved) onBack() }
-    ProfileScaffold(title = stringResource(R.string.action_change_password), onBack = onBack) { padding ->
+
+    LaunchedEffect(state.saved) {
+        if (state.saved) onBack()
+    }
+
+    ProfileScaffold(
+        title = stringResource(R.string.action_change_password),
+        onBack = onBack
+    ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().padding(16.dp),
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PasswordField(
-                state.current, viewModel::setCurrent, stringResource(R.string.label_current_password), state.currentError, Modifier.fillMaxWidth(),
+                value = state.current,
+                onValueChange = viewModel::setCurrent,
+                label = stringResource(R.string.label_current_password),
+                error = state.currentError,
+                modifier = Modifier.fillMaxWidth(),
                 forceShowError = true,
+                imeAction = ImeAction.Next,
             )
+
             PasswordField(
-                state.new, viewModel::setNew, stringResource(R.string.profile_label_new_password), state.newError, Modifier.fillMaxWidth(),
+                value = state.new,
+                onValueChange = viewModel::setNew,
+                label = stringResource(R.string.profile_label_new_password),
+                error = state.newError,
+                modifier = Modifier.fillMaxWidth(),
                 helper = stringResource(R.string.validation_password_rule),
+                contentType = ContentType.NewPassword,
+                imeAction = ImeAction.Next,
+            )
+
+            PasswordField(
+                value = state.confirmPassword,
+                onValueChange = viewModel::setConfirmPassword,
+                label = stringResource(R.string.label_confirm_new_password),
+                error = if (state.passwordMismatch) {
+                    stringResource(R.string.validation_password_mismatch)
+                } else {
+                    null
+                },
+                modifier = Modifier.fillMaxWidth(),
+                forceShowError = true,
                 contentType = ContentType.NewPassword,
                 imeAction = ImeAction.Done,
             )
-            Button(onClick = viewModel::save, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
+
+            Button(
+                onClick = viewModel::save,
+                enabled = state.canSave,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Text(stringResource(R.string.action_change_password))
             }
         }
     }
 }
+
 
 // ================================================================= Payment message
 
@@ -630,4 +784,3 @@ fun FriendChecksScreen(viewModel: FriendChecksViewModel, onBack: () -> Unit, onO
         }
     }
 }
-

@@ -91,6 +91,8 @@
     <string name="label_email">Email</string>
     <string name="label_password">Password</string>
     <string name="label_current_password">Current password</string>
+    <string name="label_confirm_password">Confirm password</string>
+    <string name="label_confirm_new_password">Confirm new password</string>
     <string name="label_revtag_optional">Revtag (optional)</string>
     <string name="label_profile">Profile</string>
     <string name="label_payment_message">Payment message</string>
@@ -100,6 +102,7 @@
     <string name="msg_saved_to_friends">%1$s saved to friends</string>
     <!-- Shown under the password field and returned by AccountValidator -->
     <string name="validation_password_rule">At least 8 characters, with a letter and a number</string>
+    <string name="validation_password_mismatch">Passwords do not match</string>
 
     <!-- Joining names: "Ana, Bob and Cris" (see StringResolver.joinList) -->
     <string name="list_separator">%1$s, %2$s</string>

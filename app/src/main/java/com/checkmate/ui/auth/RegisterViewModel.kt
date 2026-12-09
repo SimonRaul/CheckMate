@@ -19,14 +19,29 @@ import javax.inject.Inject
 
 data class RegisterUiState(
     val form: AccountForm = AccountForm(),
+    val confirmPassword: String = "",
     /** [AccountValidator] errors for [form], as text in the app's language (set by the ViewModel). */
     val fieldErrors: Map<AccountField, String> = emptyMap(),
     /** Errors only the database can know (username/email taken). */
     val serverErrors: Map<AccountField, String> = emptyMap(),
     val submitting: Boolean = false,
 ) {
-    val errors: Map<AccountField, String> get() = fieldErrors + serverErrors
-    val canSubmit: Boolean get() = fieldErrors.isEmpty() && serverErrors.isEmpty() && !submitting
+    val errors: Map<AccountField, String>
+        get() = fieldErrors + serverErrors
+
+    val passwordsMatch: Boolean
+        get() = confirmPassword.isNotEmpty() &&
+                form.password == confirmPassword
+
+    val passwordMismatch: Boolean
+        get() = confirmPassword.isNotEmpty() &&
+                form.password != confirmPassword
+
+    val canSubmit: Boolean
+        get() = fieldErrors.isEmpty() &&
+                serverErrors.isEmpty() &&
+                passwordsMatch &&
+                !submitting
 }
 
 /** AUTH-2. On success the session is set and the app switches to Home by itself. */
@@ -51,6 +66,9 @@ class RegisterViewModel @Inject constructor(
         it.copy(form = form, serverErrors = it.serverErrors - field).validated()
     }
 
+    fun setConfirmPassword(value: String) = _state.update {
+        it.copy(confirmPassword = value)
+    }
     private fun RegisterUiState.validated() =
         copy(fieldErrors = strings.resolveValues(AccountValidator.validateRegistration(form)))
 

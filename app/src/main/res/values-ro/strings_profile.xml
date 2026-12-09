@@ -71,4 +71,10 @@
     <string name="profile_preview_merchant">Trattoria Roma</string>
     <string name="profile_preview_item_1">Pizza</string>
     <string name="profile_preview_item_2">½ Vin</string>
+
+    <string name="profile_language">Limbă</string>
+    <string name="profile_language_title">Limba aplicației</string>
+    <string name="profile_language_system">Limba sistemului</string>
+    <string name="profile_language_english">English</string>
+    <string name="profile_language_romanian">Română</string>
 </resources>

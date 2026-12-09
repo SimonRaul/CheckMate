@@ -159,17 +159,31 @@ class EditProfileViewModel @Inject constructor(
 
 // ---------------------------------------------------------------- Change password
 
+
 data class ChangePasswordUiState(
     val current: String = "",
     val new: String = "",
+    val confirmPassword: String = "",
     val currentError: String? = null,
-    /** [AccountValidator.passwordError] for [new], as text (set by the ViewModel). */
     val newError: String? = null,
     val saving: Boolean = false,
     val saved: Boolean = false,
 ) {
-    val canSave: Boolean get() = current.isNotEmpty() && newError == null && !saving
+    val passwordsMatch: Boolean
+        get() = confirmPassword.isNotEmpty() &&
+                new == confirmPassword
+
+    val passwordMismatch: Boolean
+        get() = confirmPassword.isNotEmpty() &&
+                new != confirmPassword
+
+    val canSave: Boolean
+        get() = current.isNotEmpty() &&
+                newError == null &&
+                passwordsMatch &&
+                !saving
 }
+
 
 @HiltViewModel
 class ChangePasswordViewModel @Inject constructor(
@@ -183,6 +197,10 @@ class ChangePasswordViewModel @Inject constructor(
 
     fun setCurrent(value: String) = _state.update { it.copy(current = value, currentError = null) }
     fun setNew(value: String) = _state.update { it.copy(new = value, newError = newPasswordError(value)) }
+
+    fun setConfirmPassword(value: String) = _state.update {
+        it.copy(confirmPassword = value)
+    }
 
     fun save() {
         val s = _state.value

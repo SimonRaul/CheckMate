@@ -67,6 +67,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -124,6 +125,7 @@ fun AssignScreen(viewModel: NewReceiptViewModel, onBack: () -> Unit, onNext: () 
                 val result = snackbar.showSnackbar(
                     resources.getString(R.string.assign_mate_removed, event.mate.displayName),
                     actionLabel = resources.getString(R.string.action_undo),
+                    duration = SnackbarDuration.Short,
                 )
                 if (result == SnackbarResult.ActionPerformed) viewModel.undoRemoveMate(event)
             }
