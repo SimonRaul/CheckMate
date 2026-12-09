@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L10N-1: Review, Assign and Summary screens of the new-check flow, and the discard dialog.
+     Conventions: strings_common.xml. Shared words (Cancel, Done, Tip, Total…) live there. -->
+<resources>
+    <!-- Discard dialog (FIX-3 / FIX-10) -->
+    <string name="discard_title_new">Discard this check?</string>
+    <string name="discard_title_editing">Discard your changes?</string>
+    <string name="discard_text_new">Items and mates you added will be lost.</string>
+    <string name="discard_text_editing">The saved check stays as it was.</string>
+
+    <!-- Review screen -->
+    <string name="review_title">Check the items</string>
+    <string name="review_error_no_items">Add at least one item</string>
+    <string name="review_error_unnamed_items">Give every item a name</string>
+    <string name="review_label_place">Place</string>
+    <string name="review_placeholder_place">e.g. Trattoria Roma</string>
+    <!-- Section title; %1$d: number of items -->
+    <string name="review_items_title">Items (%1$d)</string>
+    <string name="review_action_add_item">Add item</string>
+    <string name="review_unnamed_item">Unnamed item</string>
+    <!-- Snackbar after deleting an item; %1$s: item name -->
+    <string name="review_item_removed">%1$s removed</string>
+    <!-- After the item name on a row: " · 1 × 40.00 = ". %1$s: quantity, %2$s: unit price. Keep the spaces. -->
+    <string name="review_row_math">" · %1$s × %2$s = "</string>
+    <!-- Item editor: "2 × 21.25 = 42.50 RON". %1$s: quantity, %2$s: unit price, %3$s: total with currency -->
+    <string name="review_editor_math">%1$s × %2$s = %3$s</string>
+    <string name="review_edit_item_title">Edit item</string>
+    <string name="review_label_price_each">Price each</string>
+    <string name="review_label_qty">Qty</string>
+    <string name="review_cd_fewer">Fewer</string>
+    <string name="review_cd_more">More</string>
+
+    <!-- Assign screen -->
+    <string name="assign_title">Who had what?</string>
+    <string name="assign_status_add_mates">Add the mates you\'re splitting with</string>
+    <plurals name="assign_status_unassigned">
+        <item quantity="one">%d item needs someone</item>
+        <item quantity="other">%d items need someone</item>
+    </plurals>
+    <string name="assign_status_all_assigned">Everything is assigned</string>
+    <string name="assign_action_next">Next: totals</string>
+    <!-- Section title; %1$d: number of mates -->
+    <string name="assign_mates_title">Who\'s splitting? (%1$d)</string>
+    <!-- Mate chip: %1$s name, %2$s amount so far -->
+    <string name="assign_cd_mate_total">%1$s, %2$s so far</string>
+    <string name="assign_cd_mate_total_options">%1$s, %2$s so far. Double tap for options</string>
+    <!-- %1$s: mate name -->
+    <string name="assign_action_remove_mate">Remove %1$s</string>
+    <string name="assign_action_add_mate">Add mate</string>
+    <string name="assign_recent">Recent</string>
+    <string name="assign_by_item">By item</string>
+    <!-- %1$s: mate name -->
+    <string name="assign_tap_what_mate_had">Tap what %1$s had</string>
+    <string name="assign_items_title">Items: tap everyone who shared it</string>
+    <!-- Item menu button; %1$s: item name -->
+    <string name="assign_cd_more_for_item">More for %1$s</string>
+    <string name="assign_action_uneven_split">Uneven split…</string>
+    <string name="assign_not_assigned">Not assigned yet</string>
+    <string name="assign_everyone">Everyone</string>
+    <!-- %1$s: the other mates' names, comma-separated -->
+    <string name="assign_also">Also: %1$s</string>
+    <string name="assign_nobody_yet">Nobody yet</string>
+    <!-- %1$s: mate name -->
+    <string name="assign_only_mate">Only %1$s</string>
+    <!-- %1$s: name -->
+    <string name="assign_mate_removed">%1$s removed</string>
+    <string name="assign_already_friend_linked">%1$s is already a friend, so they\'re linked</string>
+    <string name="assign_add_mate_title">Add a mate</string>
+    <string name="assign_save_to_friends">Save to friends</string>
+    <!-- Uneven split dialog; %1$s: item name -->
+    <string name="assign_split_item_title">Split %1$s</string>
+    <string name="assign_shares_relative">Shares are relative: 2 and 1 means two thirds and one third.</string>
+    <string name="assign_cd_less">Less</string>
+    <string name="assign_cd_more">More</string>
+
+    <!-- Summary screen -->
+    <string name="summary_title">Who pays what</string>
+    <string name="summary_action_request_all">Request all</string>
+    <string name="summary_action_save_changes">Save changes</string>
+    <string name="summary_action_save_check">Save check</string>
+    <string name="summary_the_bill">The bill</string>
+    <string name="summary_items">Items</string>
+    <string name="summary_tip_other">Other</string>
+    <string name="summary_tip_explainer">Split by what each person ordered.</string>
+    <string name="summary_revtag_hint">Add your Revtag in Profile to include a one-tap Revolut link.</string>
+    <string name="summary_cd_dismiss_revtag_hint">Dismiss Revtag tip</string>
+    <!-- %1$s: mate name -->
+    <string name="summary_request_copied">Request for %1$s copied</string>
+    <string name="summary_your_part">Your part</string>
+    <!-- %1$s: mate name -->
+    <string name="summary_check_for">Check for %1$s</string>
+    <string name="summary_owes_you">Owes you</string>
+    <string name="summary_nothing_assigned">Nothing assigned</string>
+    <!-- %1$s: amount with currency -->
+    <string name="summary_action_request_amount">Request %1$s</string>
+    <!-- %1$s: mate name -->
+    <string name="summary_cd_copy_request">Copy request for %1$s</string>
+    <string name="summary_tip_percent">Percent</string>
+    <string name="summary_tip_amount">Amount</string>
+    <string name="summary_tip_range">Between 0 and 100</string>
+    <string name="summary_action_set_tip">Set tip</string>
+</resources>

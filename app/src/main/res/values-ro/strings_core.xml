@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Romanian for values/strings_core.xml. Conventions and style guide: values/strings_common.xml. -->
+<resources>
+    <string name="scan_camera_blocked">Accesul la cameră e oprit pentru CheckMate. Pornește-l din Setări, alege o poză sau introdu nota manual.</string>
+    <string name="scan_camera_needed">CheckMate are nevoie de cameră ca să fotografieze bonurile. Poți și să alegi o poză sau să introduci nota manual.</string>
+    <string name="scan_action_open_settings">Deschide setările</string>
+    <string name="scan_action_allow_camera">Permite camera</string>
+    <string name="scan_hint_frame">Încadrează tot bonul, într-o lumină bună</string>
+    <string name="scan_cd_pick_from_gallery">Alege din galerie</string>
+    <string name="scan_cd_take_photo">Fă o poză</string>
+    <string name="scan_reading">Citesc bonul…</string>
+    <string name="scan_error_title">Bonul nu a putut fi citit</string>
+    <string name="scan_action_choose_another_photo">Alege altă poză</string>
+
+    <string name="scan_error_missing_api_key">Lipsește cheia AI. Adaugă GEMINI_API_KEY în .env și recompilează aplicația. Poți introduce nota și manual.</string>
+    <string name="scan_error_offline">Nu ai conexiune la internet. Verifică conexiunea sau introdu nota manual.</string>
+    <string name="scan_error_invalid_api_key">Cheia API Gemini a fost respinsă. Verifică GEMINI_API_KEY în .env.</string>
+    <string name="scan_error_model_unavailable">Modelul Gemini setat în GEMINI_MODEL nu e disponibil. Actualizează-l în .env și recompilează aplicația.</string>
+    <string name="scan_error_quota_exceeded">Gemini e ocupat sau cota gratuită s-a terminat. Încearcă din nou peste un minut.</string>
+    <string name="scan_error_server_error">Gemini e supraîncărcat sau a avut o problemă. Încearcă din nou peste câteva momente.</string>
+    <string name="scan_error_timeout">Gemini a răspuns prea târziu. Încearcă din nou.</string>
+    <string name="scan_error_blocked">Gemini a refuzat să citească această imagine.</string>
+    <string name="scan_error_not_a_receipt">Nu am găsit niciun produs. Încearcă o poză mai clară, bine luminată, cu tot bonul.</string>
+    <string name="scan_error_unreadable_response">Răspunsul de la Gemini nu a putut fi înțeles. Încearcă din nou.</string>
+    <string name="scan_error_image_error">Imaginea nu a putut fi deschisă.</string>
+
+    <string name="scan_item_tax">Taxe</string>
+    <string name="scan_warning_discount_left_out">O reducere de %1$s a fost lăsată deoparte. Micșorează prețul unui produs ca s-o aplici.</string>
+    <string name="scan_note_suggested_tip">Bonul sugerează un bacșiș de %1$s. Nu a fost adăugat; alege bacșișul pe ecranul următor.</string>
+    <string name="scan_warning_tax_item">Taxele au fost adăugate ca produs separat. Împarte-le între toți ca să le plătiți împreună.</string>
+    <string name="scan_warning_items_mismatch">Produsele însumează %1$s, dar pe bon scrie %2$s. Verifică dacă lipsesc rânduri sau dacă unele au fost citite greșit.</string>
+    <string name="scan_warning_date_unreadable">Data nu a putut fi citită, așa că s-a folosit data de azi.</string>
+
+    <string name="newcheck_payer_you">Tu</string>
+    <string name="newcheck_mate_already_added">%1$s e deja în nota asta</string>
+    <string name="newcheck_save_failed">Nota nu a putut fi salvată</string>
+    <string name="newcheck_unknown_merchant">Fără nume</string>
+    <string name="newcheck_group_default_merchant">Nota noastră</string>
+
+    <!-- Romanian has no possessive suffix: the sentences use %2$s (plain names) and agree with "suma"/"sumele". -->
+    <string name="edit_notice_possessive">%1$s</string>
+    <plurals name="edit_notice_marked_unpaid">
+        <item quantity="one">Suma datorată de %2$s s-a schimbat, așa că a fost marcată ca neplătită.</item>
+        <item quantity="few">Sumele datorate de %2$s s-au schimbat, așa că au fost marcate ca neplătite.</item>
+        <item quantity="other">Sumele datorate de %2$s s-au schimbat, așa că au fost marcate ca neplătite.</item>
+    </plurals>
+
+    <string name="payment_your_share">partea ta</string>
+    <string name="payment_default_merchant">cină</string>
+    <string name="payment_group_header">🧾 %1$s: iată cât datorează fiecare:</string>
+    <string name="payment_group_header_sender">🧾 %1$s: iată cât are de dat fiecare către %2$s:</string>
+    <string name="payment_signature">— trimis cu CheckMate</string>
+    <string name="default_message_template">Salut, {name}! 🧾 Partea ta de la {merchant} ({date}) este {amount} {currency} ({items}). Apasă aici ca să-mi plătești pe Revolut: {link}\n— trimis cu CheckMate</string>
+    <string name="share_chooser_title">Trimite cererea de plată</string>
+    <string name="share_clip_label">Cerere de plată</string>
+
+    <string name="auth_error_wrong_credentials">Numele de utilizator, emailul sau parola nu sunt corecte</string>
+    <string name="profile_error_wrong_password">Parola nu e corectă</string>
+    <string name="profile_error_wrong_current_password">Aceasta nu e parola ta actuală</string>
+    <string name="friends_already_friend">%1$s e deja în lista de prieteni</string>
+    <string name="friends_deleted">%1$s nu mai e în lista de prieteni</string>
+
+    <string name="validation_first_name_empty">Introdu prenumele</string>
+    <string name="validation_last_name_empty">Introdu numele</string>
+    <string name="validation_name_invalid">Folosește litere, spații, - sau \' (maximum 40)</string>
+    <string name="validation_username_invalid">3–20 litere, cifre, . sau _</string>
+    <string name="validation_email_invalid">Introdu un email valid</string>
+    <string name="validation_username_taken">Numele de utilizator e deja folosit</string>
+    <string name="validation_email_taken">Există deja un cont cu acest email</string>
+
+    <string name="revtag_error_empty">Introdu numele tău de utilizator Revolut</string>
+    <string name="revtag_error_too_short">Prea scurt (min. 3 caractere)</string>
+    <string name="revtag_error_too_long">Prea lung (max. 32 de caractere)</string>
+    <string name="revtag_error_characters">Doar litere, cifre, \'.\' și \'_\'</string>
+</resources>

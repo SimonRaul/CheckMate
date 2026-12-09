@@ -1,11 +1,23 @@
+# --- Secrets: NEVER commit ---
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+
+# --- Local machine config ---
+local.properties
+.idea/
 *.iml
-.gradle
-/local.properties
-/.idea
 .DS_Store
-/build
-/app/build
-/captures
-.externalNativeBuild
-.cxx
-.kotlin
+
+# --- Build output ---
+.gradle/
+.kotlin/
+build/
+/app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Room schema JSON in app/schemas/ IS committed (documents the DB).

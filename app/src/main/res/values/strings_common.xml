@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  L10N-1 conventions (read before adding strings)
+
+  FILES: one file per area, the same name in values/ (English) and values-ro/ (Romanian):
+    strings.xml          app_name only
+    strings_common.xml   this file: actions, content descriptions, labels and counts used by
+                         more than one screen. Reuse these before adding your own.
+    strings_core.xml     ViewModels, domain/data code, payment messages, Scan screen
+                         (prefixes: scan_, newcheck_, payment_, auth_error_, profile_error_,
+                         friends_, validation_, revtag_error_, edit_notice_, share_)
+    strings_<area>.xml   one per screen area, e.g. strings_home.xml, strings_profile.xml,
+                         strings_auth.xml, strings_review.xml, strings_assign.xml,
+                         strings_summary.xml, strings_detail.xml, strings_components.xml
+  NAMES: snake_case, prefixed by area: home_, detail_, review_, assign_, summary_, profile_,
+    friends_, auth_, components_. Shared ones here: action_* (buttons and menu items),
+    cd_* (contentDescription), label_* (field labels and short terms), msg_* (snackbars),
+    count_* (plurals), list_* (joining names). Names are global across all files, so grep
+    before adding one (the build fails on duplicates).
+  ENGLISH VALUES must equal the old Kotlin literals word for word: UI tests find nodes by text.
+  ARGUMENTS: always positional, %1$s, %2$d, so a translation can reorder them. Money and dates
+    are formatted in Kotlin (Money.format, Dates.format follow the locale) and passed as %1$s.
+    A literal percent sign in a string that takes arguments is written %%.
+  PLURALS for every count: stringResource can't pick one. Use pluralStringResource(R.plurals.x, n, n).
+    English has one/other; Romanian has one/few/other: "1 notă", "2 note", "20 de note"
+    (few = 2..19, other = 0 and 20+ takes "de").
+  IN COMPOSABLES use stringResource / pluralStringResource. In ViewModels inject
+    com.checkmate.text.StringResolver and keep UI state as String. Domain/data code returns
+    com.checkmate.text.UiText; resolve it with StringResolver.resolve or UiText.asString().
+  ESCAPING: \' for apostrophes, \" for quotes, \n for a new line.
+
+  ROMANIAN STYLE GUIDE
+    Informal "tu" (Introdu, Alege, Salvează). Correct diacritics with comma below: ș ț ă â î
+    (never ş ţ with cedilla).
+    Glossary: check/bill (a split) = notă (pl. note); receipt (paper) = bon; item = produs;
+    mate (person in a split) = persoană / persoane; friend (saved contact) = prieten;
+    tip = bacșiș; paid = plătit; settled = achitat; owes = datorează;
+    still owed to you = ți se mai datorează; split = împarte; Revtag = Revtag;
+    Undo = Anulează; Cancel = Renunță; Discard = Aruncă; Keep editing = Continuă editarea;
+    Save = Salvează; Done = Gata; Delete = Șterge; Edit = Editează; Try again = Încearcă din nou.
+    People's names have unknown gender: don't make a participle or adjective agree with a name.
+    Phrase around it ("Suma datorată de Ana s-a schimbat", "Ana e acum în lista de prieteni").
+-->
+<resources>
+    <!-- Actions: buttons, menu items, dialog choices -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_done">Done</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_add">Add</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_keep_editing">Keep editing</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_ok">OK</string>
+    <string name="action_next">Next</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_scan_bill">Scan bill</string>
+    <string name="action_enter_manually">Enter manually</string>
+    <string name="action_save_as_friend">Save as friend</string>
+    <string name="action_add_friend">Add friend</string>
+    <string name="action_edit_check">Edit check</string>
+    <string name="action_edit_profile">Edit profile</string>
+    <string name="action_change_password">Change password</string>
+    <string name="action_delete_account">Delete account</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_create_account">Create account</string>
+
+    <!-- Content descriptions of icon-only buttons -->
+    <string name="cd_back">Back</string>
+    <string name="cd_close">Close</string>
+
+    <!-- Labels and short terms used on several screens -->
+    <string name="label_tip">Tip</string>
+    <string name="label_total">Total</string>
+    <string name="label_subtotal">Subtotal</string>
+    <string name="label_paid">Paid</string>
+    <string name="label_not_paid">Not paid</string>
+    <string name="label_paid_the_bill">Paid the bill</string>
+    <string name="label_all_settled">All settled</string>
+    <string name="label_saved_as_friend">Saved as friend</string>
+    <string name="label_guest_check">Guest check</string>
+    <string name="label_item">Item</string>
+    <string name="label_name">Name</string>
+    <string name="label_first_name">First name</string>
+    <string name="label_last_name">Last name</string>
+    <string name="label_username">Username</string>
+    <string name="label_email">Email</string>
+    <string name="label_password">Password</string>
+    <string name="label_current_password">Current password</string>
+    <string name="label_confirm_password">Confirm password</string>
+    <string name="label_confirm_new_password">Confirm new password</string>
+    <string name="label_revtag_optional">Revtag (optional)</string>
+    <string name="label_profile">Profile</string>
+    <string name="label_payment_message">Payment message</string>
+    <string name="label_by_person">By person</string>
+
+    <!-- Messages shown on more than one screen -->
+    <string name="msg_saved_to_friends">%1$s saved to friends</string>
+    <!-- Shown under the password field and returned by AccountValidator -->
+    <string name="validation_password_rule">At least 8 characters, with a letter and a number</string>
+    <string name="validation_password_mismatch">Passwords do not match</string>
+
+    <!-- Joining names: "Ana, Bob and Cris" (see StringResolver.joinList) -->
+    <string name="list_separator">%1$s, %2$s</string>
+    <string name="list_pair">%1$s and %2$s</string>
+
+    <!-- Counts -->
+    <plurals name="count_mates">
+        <item quantity="one">%d mate</item>
+        <item quantity="other">%d mates</item>
+    </plurals>
+    <plurals name="count_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="count_checks">
+        <item quantity="one">%d check</item>
+        <item quantity="other">%d checks</item>
+    </plurals>
+    <plurals name="count_friends">
+        <item quantity="one">%d friend</item>
+        <item quantity="other">%d friends</item>
+    </plurals>
+</resources>

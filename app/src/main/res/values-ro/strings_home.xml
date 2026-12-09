@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Romanian for values/strings_home.xml. Conventions and style guide: values/strings_common.xml. -->
+<resources>
+    <string name="home_check_deleted">Nota a fost ștearsă</string>
+    <string name="home_empty_title">Încă nu ai nicio notă</string>
+    <string name="home_empty_body">Scanează bonul de la restaurant, alege cine ce a luat, iar CheckMate le trimite tuturor un link Revolut pentru partea lor.</string>
+    <string name="home_search_placeholder">Caută după local</string>
+    <string name="home_cd_clear_search">Șterge căutarea</string>
+    <string name="home_history">Istoric</string>
+    <string name="home_no_match">Nicio notă nu se potrivește cu „%1$s”.</string>
+    <string name="home_owed_to_you">Ți se datorează</string>
+    <string name="home_nobody_owes_you">Momentan nimeni nu-ți datorează nimic.</string>
+    <string name="home_settled">Achitată</string>
+    <plurals name="home_paid_of_total">
+        <item quantity="one">%1$d din %2$d a plătit</item>
+        <item quantity="few">%1$d din %2$d au plătit</item>
+        <item quantity="other">%1$d din %2$d au plătit</item>
+    </plurals>
+    <string name="home_receipt_meta">%1$s · %2$s</string>
+    <string name="home_still_owed">" ți se mai datorează"</string>
+
+    <string name="detail_title_fallback">Notă</string>
+    <string name="detail_cd_delete_check">Șterge nota</string>
+    <string name="detail_not_found_title">Nota nu a fost găsită</string>
+    <string name="detail_not_found_body">Poate a fost ștearsă.</string>
+    <string name="detail_friend_already_linked">%1$s e deja în lista de prieteni, așa că am făcut legătura</string>
+    <string name="detail_who_owes_you">Cine îți datorează</string>
+    <string name="detail_receipt">Bon</string>
+    <string name="detail_photo">Poză</string>
+    <string name="detail_cd_photo_enlarge">Poza bonului. Atinge ca s-o mărești</string>
+    <string name="detail_cd_photo_shrink">Poza bonului. Atinge ca s-o micșorezi</string>
+    <string name="detail_assignee_weight">%1$s ×%2$d</string>
+    <string name="detail_paid_on">A plătit pe %1$s</string>
+    <string name="detail_cd_resend">Retrimite cererea de plată către %1$s</string>
+    <string name="detail_cd_mate_paid">%1$s a plătit</string>
+    <string name="detail_cd_more_options">Mai multe opțiuni pentru %1$s</string>
+    <string name="detail_paid_back_on">Achitată pe %1$s</string>
+    <string name="detail_no_one_to_pay_back">Nimeni nu are de dat banii înapoi</string>
+</resources>

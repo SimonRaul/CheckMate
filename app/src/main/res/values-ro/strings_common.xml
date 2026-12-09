@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Romanian for values/strings_common.xml. Conventions and style guide: see that file. -->
+<resources>
+    <string name="action_cancel">Renunță</string>
+    <string name="action_save">Salvează</string>
+    <string name="action_done">Gata</string>
+    <string name="action_delete">Șterge</string>
+    <string name="action_edit">Editează</string>
+    <string name="action_undo">Anulează</string>
+    <string name="action_add">Adaugă</string>
+    <string name="action_discard">Aruncă</string>
+    <string name="action_keep_editing">Continuă editarea</string>
+    <string name="action_continue">Continuă</string>
+    <string name="action_try_again">Încearcă din nou</string>
+    <string name="action_ok">OK</string>
+    <string name="action_next">Înainte</string>
+    <string name="action_remove">Elimină</string>
+    <string name="action_retry">Reîncearcă</string>
+    <string name="action_scan_bill">Scanează bonul</string>
+    <string name="action_enter_manually">Introdu manual</string>
+    <string name="action_save_as_friend">Salvează ca prieten</string>
+    <string name="action_add_friend">Adaugă un prieten</string>
+    <string name="action_edit_check">Editează nota</string>
+    <string name="action_edit_profile">Editează profilul</string>
+    <string name="action_change_password">Schimbă parola</string>
+    <string name="label_confirm_password">Confirmă parola</string>
+    <string name="label_confirm_new_password">Confirmă parola nouă</string>
+    <string name="action_delete_account">Șterge contul</string>
+    <string name="action_sign_out">Deconectează-te</string>
+    <string name="action_create_account">Creează cont</string>
+
+    <string name="cd_back">Înapoi</string>
+    <string name="cd_close">Închide</string>
+
+    <string name="label_tip">Bacșiș</string>
+    <string name="label_total">Total</string>
+    <string name="label_subtotal">Subtotal</string>
+    <string name="label_paid">Plătit</string>
+    <string name="label_not_paid">Neplătit</string>
+    <string name="label_paid_the_bill">A plătit nota</string>
+    <string name="label_all_settled">Totul e achitat</string>
+    <string name="label_saved_as_friend">În lista de prieteni</string>
+    <string name="label_guest_check">Notă de plată</string>
+    <string name="label_item">Produs</string>
+    <string name="label_name">Nume</string>
+    <string name="label_first_name">Prenume</string>
+    <string name="label_last_name">Nume</string>
+    <string name="label_username">Nume de utilizator</string>
+    <string name="label_email">Email</string>
+    <string name="label_password">Parolă</string>
+    <string name="label_current_password">Parola actuală</string>
+    <string name="label_revtag_optional">Revtag (opțional)</string>
+    <string name="label_profile">Profil</string>
+    <string name="label_payment_message">Mesajul de plată</string>
+    <string name="label_by_person">Pe persoană</string>
+
+    <string name="msg_saved_to_friends">%1$s e acum în lista de prieteni</string>
+    <string name="validation_password_rule">Cel puțin 8 caractere, cu o literă și o cifră</string>
+    <string name="validation_password_mismatch">Parolele nu coincid</string>
+
+    <string name="list_separator">%1$s, %2$s</string>
+    <string name="list_pair">%1$s și %2$s</string>
+
+    <plurals name="count_mates">
+        <item quantity="one">%d persoană</item>
+        <item quantity="few">%d persoane</item>
+        <item quantity="other">%d de persoane</item>
+    </plurals>
+    <plurals name="count_items">
+        <item quantity="one">%d produs</item>
+        <item quantity="few">%d produse</item>
+        <item quantity="other">%d de produse</item>
+    </plurals>
+    <plurals name="count_checks">
+        <item quantity="one">%d notă</item>
+        <item quantity="few">%d note</item>
+        <item quantity="other">%d de note</item>
+    </plurals>
+    <plurals name="count_friends">
+        <item quantity="one">%d prieten</item>
+        <item quantity="few">%d prieteni</item>
+        <item quantity="other">%d de prieteni</item>
+    </plurals>
+</resources>

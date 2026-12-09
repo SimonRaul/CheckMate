@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L10N-1: Home (home_) and Receipt detail (detail_) screens. Conventions: strings_common.xml. -->
+<resources>
+    <!-- Home -->
+    <string name="home_check_deleted">Check deleted</string>
+    <string name="home_empty_title">No checks yet</string>
+    <string name="home_empty_body">Scan a restaurant bill, tap who had what, and CheckMate sends everyone a Revolut link for their share.</string>
+    <string name="home_search_placeholder">Search by place</string>
+    <string name="home_cd_clear_search">Clear search</string>
+    <string name="home_history">History</string>
+    <!-- %1$s: what the user typed in the search field -->
+    <string name="home_no_match">No checks match \"%1$s\".</string>
+    <!-- Eyebrow of the hero slip -->
+    <string name="home_owed_to_you">Owed to you</string>
+    <string name="home_nobody_owes_you">Nobody owes you anything right now.</string>
+    <!-- Status pill of a check where every mate has paid -->
+    <string name="home_settled">Settled</string>
+    <!-- Status pill on Home and status line on Detail: "1 of 3 paid". %1$d: mates who paid, %2$d: mates who owe -->
+    <plurals name="home_paid_of_total">
+        <item quantity="one">%1$d of %2$d paid</item>
+        <item quantity="other">%1$d of %2$d paid</item>
+    </plurals>
+    <!-- Under the place name: "12 Nov 2026 · 3 mates". %1$s: date, %2$s: count_mates -->
+    <string name="home_receipt_meta">%1$s · %2$s</string>
+    <!-- Follows an amount: "12.50 RON still owed". Keep the leading space. -->
+    <string name="home_still_owed">" still owed"</string>
+
+    <!-- Receipt detail -->
+    <!-- Top bar title when the check has no place name -->
+    <string name="detail_title_fallback">Check</string>
+    <string name="detail_cd_delete_check">Delete check</string>
+    <string name="detail_not_found_title">Check not found</string>
+    <string name="detail_not_found_body">It may have been deleted.</string>
+    <!-- %1$s: mate name -->
+    <string name="detail_friend_already_linked">%1$s is already a friend, so they\'re linked</string>
+    <string name="detail_who_owes_you">Who owes you</string>
+    <string name="detail_receipt">Receipt</string>
+    <string name="detail_photo">Photo</string>
+    <string name="detail_cd_photo_enlarge">Receipt photo. Tap to enlarge</string>
+    <string name="detail_cd_photo_shrink">Receipt photo. Tap to shrink</string>
+    <!-- Who shares an item, with their weight: "Ana ×2". %1$s: mate name, %2$d: share weight -->
+    <string name="detail_assignee_weight">%1$s ×%2$d</string>
+    <!-- When a mate paid. %1$s: short date ("12 Nov") -->
+    <string name="detail_paid_on">Paid %1$s</string>
+    <!-- %1$s: mate name -->
+    <string name="detail_cd_resend">Send %1$s the request again</string>
+    <!-- Paid switch of a mate. %1$s: mate name -->
+    <string name="detail_cd_mate_paid">%1$s paid</string>
+    <!-- %1$s: mate name -->
+    <string name="detail_cd_more_options">More options for %1$s</string>
+    <!-- Under "All settled". %1$s: short date ("12 Nov") -->
+    <string name="detail_paid_back_on">Paid back on %1$s</string>
+    <string name="detail_no_one_to_pay_back">No one to pay you back</string>
+</resources>
