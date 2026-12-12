@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.core.intPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -37,19 +38,46 @@ class DataStoreSession @Inject constructor(
         val USER_ID = longPreferencesKey("signed_in_user_id")
     }
 }
-
-/** Small per-device UI preferences (dismissed hints). */
+/** Small persistent UI preferences and legal acknowledgments. */
 @Singleton
 class AppPreferences @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    val revtagHintDismissed: Flow<Boolean> = context.appPrefs.data.map { it[REVTAG_HINT_DISMISSED] ?: false }
+    val revtagHintDismissed: Flow<Boolean> =
+        context.appPrefs.data.map {
+            it[REVTAG_HINT_DISMISSED] ?: false
+        }
 
     suspend fun dismissRevtagHint() {
-        context.appPrefs.edit { it[REVTAG_HINT_DISMISSED] = true }
+        context.appPrefs.edit {
+            it[REVTAG_HINT_DISMISSED] = true
+        }
     }
 
-    private companion object {
-        val REVTAG_HINT_DISMISSED = booleanPreferencesKey("revtag_hint_dismissed")
+    fun financialDisclaimerAccepted(userId: Long): Flow<Boolean> =
+        context.appPrefs.data.map { preferences ->
+            val acceptedVersion =
+                preferences[financialDisclaimerKey(userId)] ?: 0
+
+            acceptedVersion >= FINANCIAL_DISCLAIMER_VERSION
+        }.distinctUntilChanged()
+
+    suspend fun acceptFinancialDisclaimer(userId: Long) {
+        context.appPrefs.edit { preferences ->
+            preferences[financialDisclaimerKey(userId)] =
+                FINANCIAL_DISCLAIMER_VERSION
+        }
+    }
+
+    private fun financialDisclaimerKey(userId: Long) =
+        intPreferencesKey(
+            "financial_disclaimer_version_$userId"
+        )
+
+    companion object {
+        private val REVTAG_HINT_DISMISSED =
+            booleanPreferencesKey("revtag_hint_dismissed")
+
+        const val FINANCIAL_DISCLAIMER_VERSION = 1
     }
 }

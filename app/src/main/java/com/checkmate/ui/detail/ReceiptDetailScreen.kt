@@ -24,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,7 +34,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -76,7 +74,7 @@ import com.checkmate.ui.components.DottedRule
 import com.checkmate.ui.components.EmptyState
 import com.checkmate.ui.components.GuestCheck
 import com.checkmate.ui.components.LeaderRow
-import com.checkmate.ui.components.MateAvatar
+import com.checkmate.ui.components.PaymentSafetyNotice
 import com.checkmate.ui.components.PaidAvatar
 import com.checkmate.ui.components.SettledSeal
 import com.checkmate.ui.components.SectionTitle
@@ -185,6 +183,14 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                                 owingCount = others.size,
                                 paidBackAt = others.mapNotNull { it.paidAt }.maxOrNull(),
                                 progress = progress,
+                            )
+                        }
+                    }
+
+                    if (others.isNotEmpty()) {
+                        item(key = "financial-safety") {
+                            PaymentSafetyNotice(
+                                message = R.string.financial_safety_settlement,
                             )
                         }
                     }

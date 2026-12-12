@@ -77,6 +77,7 @@ import com.checkmate.R
 import com.checkmate.util.Dates
 import com.checkmate.ui.components.PillTone
 import com.checkmate.ui.components.StatusPill
+import com.checkmate.ui.components.FinancialDisclaimerDialog
 import com.checkmate.ui.theme.MoneyType
 import com.checkmate.domain.model.Money
 import com.checkmate.data.db.dao.FriendSummary
@@ -151,6 +152,10 @@ fun ProfileScreen(
     val colors = CheckMateTheme.colors
     var confirmSignOut by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // ENH-05: Financial disclaimer
+    var showFinancialDisclaimer by rememberSaveable {
+        mutableStateOf(false)
+    }
     val user = state.user
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -264,13 +269,46 @@ fun ProfileScreen(
                 )
             }
 
+            // ENH-05: Legal information
+            SectionTitle(
+                stringResource(R.string.legal_title)
+            )
+
+            Card {
+                NavRow(
+                    title = stringResource(
+                        R.string.financial_disclaimer_title
+                    ),
+                    onClick = {
+                        showFinancialDisclaimer = true
+                    },
+                )
+            }
+
             Spacer(Modifier.padding(4.dp))
-            TextButton(onClick = { confirmSignOut = true }) { Text(stringResource(R.string.action_sign_out)) }
+            TextButton(onClick = { confirmSignOut = true }) {
+                Text(stringResource(R.string.action_sign_out))
+            }
             TextButton(onClick = { confirmDelete = true }) {
-                Text(stringResource(R.string.action_delete_account), color = MaterialTheme.colorScheme.error)
+                Text(
+                    stringResource(R.string.action_delete_account),
+                    color = MaterialTheme.colorScheme.error
+                )
             }
             Spacer(Modifier.padding(8.dp))
         }
+    }
+
+    if (showFinancialDisclaimer) {
+        FinancialDisclaimerDialog(
+            mandatory = false,
+            onConfirm = {
+                showFinancialDisclaimer = false
+            },
+            onDismiss = {
+                showFinancialDisclaimer = false
+            },
+        )
     }
 
     if (showLanguageDialog) {

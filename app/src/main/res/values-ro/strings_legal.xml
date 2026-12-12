@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="legal_title">Informații juridice</string>
+
+    <string name="financial_disclaimer_title">Avertisment privind riscurile financiare</string>
+
+    <string name="financial_disclaimer_intro">CheckMate este o aplicație independentă pentru împărțirea cheltuielilor. Nu este o instituție financiară și nu este afiliată cu Revolut.</string>
+
+    <string name="financial_disclaimer_accuracy">Informațiile extrase automat din bonuri și sumele calculate pot conține erori. Verifică întotdeauna produsele și sumele.</string>
+
+    <string name="financial_disclaimer_payments">CheckMate generează solicitări de plată, dar nu procesează tranzacții financiare. Plățile sunt efectuate prin servicii externe.</string>
+
+    <string name="financial_disclaimer_recipient">Verifică întotdeauna suma, moneda și destinatarul înainte de a trimite o solicitare sau de a efectua o plată.</string>
+
+    <string name="financial_disclaimer_security">Nu introduce în CheckMate parole bancare, date ale cardurilor, coduri PIN sau coduri de securitate.</string>
+
+    <string name="financial_disclaimer_paid_status">Starea plăților este actualizată manual. CheckMate nu verifică dacă banii au fost primiți.</string>
+
+    <string name="financial_disclaimer_responsibility">Utilizatorii sunt responsabili pentru verificarea informațiilor și autorizarea propriilor tranzacții. Acest avertisment nu limitează drepturile prevăzute de legislația aplicabilă.</string>
+
+    <string name="financial_disclaimer_acknowledge">Am citit și am înțeles informațiile de mai sus.</string>
+
+    <string name="financial_disclaimer_continue">Continuă</string>
+
+    <string name="financial_disclaimer_close">Închide</string>
+
+    <string name="financial_disclaimer_exit">Deconectare</string>
+
+    <string name="financial_safety_title">Siguranța plăților</string>
+
+    <string name="financial_safety_request">Verifică suma, moneda și destinatarul înainte de a trimite solicitări de plată.</string>
+
+    <string name="financial_safety_settlement">Starea plăților este actualizată manual. Confirmă primirea banilor înainte de a marca o persoană ca achitată.</string>
+
+</resources>
