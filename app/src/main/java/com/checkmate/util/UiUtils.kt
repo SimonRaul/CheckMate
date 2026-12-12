@@ -32,6 +32,23 @@ object Dates {
     fun fromPickerMillis(utcMillis: Long): Long =
         Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate()
             .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** ENH-04: A receipt cannot have a future calendar date. */
+    fun isReceiptDateValid(
+        millis: Long,
+        nowMillis: Long = Clock.System.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean {
+        val receiptDate = Instant.ofEpochMilli(millis)
+            .atZone(zone)
+            .toLocalDate()
+
+        val today = Instant.ofEpochMilli(nowMillis)
+            .atZone(zone)
+            .toLocalDate()
+
+        return !receiptDate.isAfter(today)
+    }
 }
 
 /** Sharing payment requests through the Android share sheet / clipboard. */

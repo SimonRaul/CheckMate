@@ -29,6 +29,7 @@
     <string name="review_label_qty">Qty</string>
     <string name="review_cd_fewer">Fewer</string>
     <string name="review_cd_more">More</string>
+    <string name="review_error_future_date">Receipt date cannot be in the future.</string>
 
     <!-- Assign screen -->
     <string name="assign_title">Who had what?</string>
