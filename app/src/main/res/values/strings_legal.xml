@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="legal_title">Legal</string>
+
+    <string name="financial_disclaimer_title">Financial disclaimer</string>
+
+    <string name="financial_disclaimer_intro">CheckMate is an independent expense-splitting application. It is not a financial institution and is not affiliated with Revolut.</string>
+
+    <string name="financial_disclaimer_accuracy">Automatically extracted receipt information and calculated amounts may contain errors. Always verify the receipt items and amounts.</string>
+
+    <string name="financial_disclaimer_payments">CheckMate generates payment requests but does not process financial transactions. Payments are completed through external services.</string>
+
+    <string name="financial_disclaimer_recipient">Always verify the amount, currency and recipient before sending a payment request or making a payment.</string>
+
+    <string name="financial_disclaimer_security">Never enter banking passwords, card details, PINs or security codes into CheckMate.</string>
+
+    <string name="financial_disclaimer_paid_status">Payment statuses are updated manually. CheckMate does not verify whether funds have been received.</string>
+
+    <string name="financial_disclaimer_responsibility">Users are responsible for verifying information and authorizing their own transactions. This disclaimer does not limit rights under applicable law.</string>
+
+    <string name="financial_disclaimer_acknowledge">I have read and understood the information above.</string>
+
+    <string name="financial_disclaimer_continue">Continue</string>
+
+    <string name="financial_disclaimer_close">Close</string>
+
+    <string name="financial_disclaimer_exit">Sign out</string>
+
+    <string name="financial_safety_title">Payment safety</string>
+
+    <string name="financial_safety_request">Verify the amount, currency and recipient before sending payment requests.</string>
+
+    <string name="financial_safety_settlement">Payment statuses are manual. Confirm that funds have been received before marking someone as paid.</string>
+
+</resources>

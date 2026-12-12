@@ -32,6 +32,7 @@ import com.checkmate.text.messageTemplate
 import com.checkmate.text.paymentMessageStrings
 import com.checkmate.text.resolve
 import com.checkmate.util.ImageProcessor
+import com.checkmate.util.Dates
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -106,7 +107,8 @@ data class NewReceiptUiState(
     val itemsValid: Boolean
         get() = draft.items.isNotEmpty() && draft.items.all { it.name.isNotBlank() && it.totalPriceMinor >= 0 }
     val hasOtherMates: Boolean get() = draft.mates.any { !it.isPayer }
-    val canSave: Boolean get() = itemsValid && hasOtherMates && split.isComplete && !saving
+    val dateValid: Boolean get() = Dates.isReceiptDateValid(draft.receiptDate)
+    val canSave: Boolean get() = dateValid && itemsValid && hasOtherMates && split.isComplete && !saving
     val revtagSet: Boolean get() = RevolutLinkBuilder.isValidRevtag(revtag)
     val showRevtagHint: Boolean get() = !revtagSet && !revtagHintDismissed
 
@@ -324,7 +326,13 @@ class NewReceiptViewModel @Inject constructor(
 
     fun setMerchant(name: String) = edit { it.copy(merchantName = name) }
 
-    fun setDate(millis: Long) = edit { it.copy(receiptDate = millis) }
+    fun setDate(millis: Long) {
+        if (!Dates.isReceiptDateValid(millis)) {
+            message(FlowScreen.Review, strings.get(R.string.review_error_future_date))
+            return
+        }
+        edit { it.copy(receiptDate = millis) }
+    }
 
     fun setCurrency(code: String) = edit { it.copy(currency = code) }
 

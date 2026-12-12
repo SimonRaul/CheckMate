@@ -44,7 +44,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +70,7 @@ import com.checkmate.ui.components.LeaderRow
 import com.checkmate.ui.components.MateAvatar
 import com.checkmate.ui.components.MoneyField
 import com.checkmate.ui.components.SectionTitle
+import com.checkmate.ui.components.PaymentSafetyNotice
 import com.checkmate.ui.theme.CheckMateTheme
 import com.checkmate.ui.theme.MoneyType
 import com.checkmate.util.ShareUtils
@@ -203,6 +203,18 @@ fun SummaryScreen(
                             }
                         }
                     }
+                }
+            }
+
+            if (draft.mates.any {
+                    !it.isPayer &&
+                            (state.split.shareFor(it.key)?.totalMinor ?: 0) > 0
+                }
+            ) {
+                item(key = "financial-safety") {
+                    PaymentSafetyNotice(
+                        message = R.string.financial_safety_request,
+                    )
                 }
             }
 

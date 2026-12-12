@@ -22,7 +22,7 @@
     <string name="review_label_qty">Cant.</string>
     <string name="review_cd_fewer">Mai puține</string>
     <string name="review_cd_more">Mai multe</string>
-
+    <string name="review_error_future_date">Data bonului nu poate fi în viitor.</string>
     <string name="assign_title">Cine ce a luat?</string>
     <string name="assign_status_add_mates">Adaugă persoanele cu care împarți nota</string>
     <plurals name="assign_status_unassigned">

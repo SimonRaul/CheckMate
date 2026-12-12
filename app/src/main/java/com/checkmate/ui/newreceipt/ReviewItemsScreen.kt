@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -80,6 +81,9 @@ import com.checkmate.ui.components.MoneyText
 import com.checkmate.ui.components.SectionTitle
 import com.checkmate.ui.components.WarningCard
 import com.checkmate.util.Dates
+import com.checkmate.util.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 /** Screen 3: check and fix what Gemini read (or type the bill in). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -164,7 +168,7 @@ fun ReviewItemsScreen(
                     // FIX-10: an explicit way out of the check, next to the way forward.
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(onClick = { confirmDiscard = true }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_cancel)) }
-                        Button(onClick = onNext, enabled = state.itemsValid, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_continue)) }
+                        Button(onClick = onNext, enabled = state.itemsValid && state.dateValid, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_continue)) }
                     }
                 }
             }
@@ -194,6 +198,13 @@ fun ReviewItemsScreen(
                     }
                     CurrencyPicker(draft.currency, viewModel::setCurrency, Modifier.width(140.dp))
                 }
+            }
+            if (!state.dateValid) item {
+                Text(
+                    stringResource(R.string.review_error_future_date),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             if (state.warnings.isNotEmpty()) item { WarningCard(state.warnings) }
             if (state.notes.isNotEmpty()) item { InfoCard(state.notes) }
@@ -235,14 +246,34 @@ fun ReviewItemsScreen(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = Dates.toPickerMillis(draft.receiptDate))
+        val todayUtcMillis = Dates.toPickerMillis(Clock.System.now())
+        val currentYear = Instant.ofEpochMilli(todayUtcMillis).atZone(ZoneOffset.UTC).year
+        val initialDate = Dates.toPickerMillis(draft.receiptDate)
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = initialDate.takeIf { it <= todayUtcMillis },
+            initialDisplayedMonthMillis = minOf(initialDate, todayUtcMillis),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    utcTimeMillis <= todayUtcMillis
+
+                override fun isSelectableYear(year: Int): Boolean = year <= currentYear
+            },
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { viewModel.setDate(Dates.fromPickerMillis(it)) }
-                    showDatePicker = false
-                }) { Text(stringResource(R.string.action_ok)) }
+                TextButton(
+                    enabled = pickerState.selectedDateMillis?.let { it <= todayUtcMillis } == true,
+                    onClick = {
+                        pickerState.selectedDateMillis?.let {
+                            val date = Dates.fromPickerMillis(it)
+                            if (Dates.isReceiptDateValid(date)) {
+                                viewModel.setDate(date)
+                                showDatePicker = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.action_ok)) }
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.action_cancel)) } },
         ) { DatePicker(pickerState) }
