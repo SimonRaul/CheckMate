@@ -4,11 +4,11 @@
 
 Native Android · Kotlin · Jetpack Compose · Room (SQLite) · Google Gemini · Hilt
 
-| Home | Scan | Review | Assign |
-|---|---|---|---|
-| ![Home](docs/screenshots/1_home.png) | ![Scan](docs/screenshots/2_scan.png) | ![Review](docs/screenshots/3_review.png) | ![Assign](docs/screenshots/4_assign.png) |
+| Home | Scan | Review | Request | Detail | Dark mode |
+|---|---|---|---|---|---|
+| ![Home](docs/screenshots/1_home.png) | ![Scan](docs/screenshots/2_scan.png) | ![Review](docs/screenshots/3_review.png) | ![Request](docs/screenshots/5_request.png) | ![Detail](docs/screenshots/6_detail.png) | ![Dark](docs/screenshots/7_dark_review.png) |
 
-The full architecture, database design and task list are in [PLAN.md](PLAN.md). The visual design ("guest check" palette, type, motion, accessibility review) is documented in [docs/DESIGN.md](docs/DESIGN.md).
+The full architecture, database design and task list are in [PLAN.md](PLAN.md).
 
 ---
 
@@ -16,7 +16,7 @@ The full architecture, database design and task list are in [PLAN.md](PLAN.md). 
 
 ### Requirements
 - **Android Studio** with Android SDK **Platform 37**
-- An emulator or phone running **Android 15 (API 35) or newer**
+- An emulator or phone running **Android 13 (API 33) or newer**
 - A **Google Gemini API key** from https://aistudio.google.com/apikey (free tier is enough). Without one, the app still works with manual entry.
 
 ### Steps
@@ -88,33 +88,18 @@ The message text comes from an editable template with placeholders `{name} {merc
 
 ## 4. Database (Room / SQLite)
 
-Seven tables, schema **version 3**. All money columns are `INTEGER` minor units. Every version's schema is exported to [app/schemas/](app/schemas), and the migrations 1→2 (accounts) and 2→3 (decimal quantities) are tested in `MigrationTest`.
+Six tables. All money columns are `INTEGER` minor units. The schema is exported to [app/schemas/](app/schemas).
 
 ```mermaid
 erDiagram
-    users ||--o{ receipts : "owns"
-    users ||--o{ contacts : "saves"
-    users ||--|| user_settings : "has"
     receipts ||--o{ items : "has"
     receipts ||--o{ mates : "split between"
     items ||--o{ item_assignments : "assigned via"
     mates ||--o{ item_assignments : "assigned via"
     contacts |o--o{ mates : "saved as"
 
-    users {
-        INTEGER id PK
-        TEXT first_name
-        TEXT last_name
-        TEXT username "unique, NOCASE"
-        TEXT email "unique, NOCASE"
-        TEXT password_hash "PBKDF2"
-        TEXT password_salt
-        TEXT revtag "optional"
-        INTEGER created_at
-    }
     receipts {
         INTEGER id PK
-        INTEGER user_id FK "CASCADE"
         TEXT merchant_name
         INTEGER receipt_date
         INTEGER created_at
@@ -131,7 +116,7 @@ erDiagram
         INTEGER id PK
         INTEGER receipt_id FK "CASCADE"
         TEXT name
-        INTEGER quantity_milli "1000 = 1"
+        INTEGER quantity
         INTEGER unit_price_minor
         INTEGER total_price_minor
         INTEGER position
@@ -155,26 +140,25 @@ erDiagram
     }
     contacts {
         INTEGER id PK
-        INTEGER user_id FK "CASCADE"
-        TEXT name "unique per user"
+        TEXT name "unique, NOCASE"
         TEXT phone
         TEXT color_hex
         INTEGER last_used_at
     }
     user_settings {
-        INTEGER id PK
-        INTEGER user_id FK "CASCADE, unique"
+        INTEGER id PK "always 1"
+        TEXT revtag
         TEXT currency
+        TEXT display_name
         REAL default_tip_percent
-        TEXT message_template "empty = default for the language"
+        TEXT message_template
     }
 ```
 
-- **Accounts are local.** Passwords are stored only as a salted PBKDF2-HMAC-SHA256 hash. Every query is scoped to the signed-in user; deleting the account cascades to all of that user's checks, friends and settings, and deletes their bill photos.
+- **`user_settings`** is a single-row table (id = 1). It's seeded with defaults when the database is created and stores the `revtag` and `currency`.
 - **`item_assignments`** is the many-to-many link between items and mates. One shared item has one row per person, and `share_weight` allows uneven splits.
-- **`quantity_milli`** stores quantities in thousandths, so weighed items (`0.352 × 190.00 = 66.88`) are exact. The printed line total is what gets split.
-- Deleting a check **cascades** to its items, mates and assignments, and its photo is deleted too (after the 5-second Undo window). Deleting a saved friend sets `contact_id` to NULL, so old checks keep the name.
-- A check is saved, and edited, in **one transaction**: either everything is written or nothing is. Editing keeps the check's id, photo and creation date.
+- Deleting a receipt **cascades** to its items, mates and assignments, and its photo is deleted too. Deleting a saved contact sets `contact_id` to NULL, so old receipts keep the name.
+- A receipt is saved in **one transaction**: either everything is written or nothing is.
 
 ---
 
@@ -196,8 +180,8 @@ erDiagram
 ## 6. Tests
 
 ```bash
-./gradlew testDebugUnitTest             # 74 JVM tests: money, split, Revolut links, messages, OCR mapping, Gemini errors
-./gradlew connectedDebugAndroidTest     # 17 on-device tests: Room schema, cascades, transactions, image processing, UI components
+./gradlew testDebugUnitTest             # 73 JVM tests: money, split, Revolut links, messages, OCR mapping, Gemini errors
+./gradlew connectedDebugAndroidTest     # 14 on-device tests: Room schema, cascades, transactions, image processing
 ```
 
 ### Release build
