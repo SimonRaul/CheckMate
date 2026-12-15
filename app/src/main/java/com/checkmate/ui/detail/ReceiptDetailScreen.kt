@@ -114,6 +114,7 @@ fun ReceiptDetailScreen(viewModel: ReceiptDetailViewModel, onBack: () -> Unit, o
                 val result = snackbar.showSnackbar(
                     resources.getString(R.string.msg_saved_to_friends, event.name),
                     actionLabel = resources.getString(R.string.action_undo),
+                    duration = SnackbarDuration.Short,
                 )
                 if (result == SnackbarResult.ActionPerformed) viewModel.undoSaveFriend(event)
             } else {
